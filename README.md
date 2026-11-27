@@ -1,0 +1,38 @@
+# Ask REX service
+
+The central Ask REX service ("the brain") for REX. It runs the AI conversation for every REX server and reaches each
+server's data only through that server's **door**, an MCP endpoint inside REX.
+
+See the architecture document "Ask REX on MCP: Architecture and Plan" for the full design.
+
+## The three parts
+
+| Part | Where | What |
+| --- | --- | --- |
+| Brain | This repository, one central deployment | Agent loop, model clients and router, prompts, conversations, attachments, usage and budget, knowledge base (Jira sync, vector search), `ai_*` tables, MCP client |
+| Door | Inside REX on every server (`rex3-backoffice-v2`, `app_api`) | Rights and scope, scoped views, read-only database access, read tools; later the actions behind a Confirm |
+| Screens | Inside REX on every server | Backoffice chat and panel, the app's Ask REX screen; they reach the brain through a small REX proxy |
+
+The brain never holds a REX database login. REX signs a short-lived user token; the brain only forwards it and the door
+checks it. See `docs/contracts/`.
+
+## Phases
+
+0. **Preparation** (this stage): repository, contracts, tool catalog, golden questions, read-only database user.
+1. Brain and read door, behind the `ai.service.url` switch in REX.
+2. Knowledge on vectors (MySQL 9, hybrid full-text and vector search).
+3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model.
+4. Actions through the door, with a one-time Confirm token.
+5. Rollout to all servers and removal of the old in-process Ask REX code.
+
+## Layout
+
+- `src/` - service code (namespace `AskRex\`), from phase 1.
+- `migrations/` - Phinx migrations of the central database.
+- `docs/contracts/` - user token, door protocol, server registry, tool catalog.
+- `docs/setup/` - setup scripts for REX servers (read-only database user).
+- `tests/golden/` - golden questions and their runner, the regression test for every phase.
+
+## Requirements
+
+PHP 8.1 or newer, Composer, MySQL 9.x for the central database (a 9.x LTS release in production).

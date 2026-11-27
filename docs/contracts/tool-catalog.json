@@ -1,0 +1,3892 @@
+{
+    "generated_at": "2026-11-27T14:45:05+01:00",
+    "source": "rex3-backoffice-v2",
+    "tools": [
+        {
+            "name": "browser_act",
+            "class": "BrowserAct",
+            "group": "browser",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "One action in the open test browser, like a tester: click (ref), type (ref, text; submit true presses Enter), select (ref, text = the option), press (key, e.g. Enter/Escape), navigate (url: a path of this server), scroll (direction), wait (seconds 1-10, for slow pages), look (just show the page again). Refs come from the latest page. label: what you do, in a few words for the tester watching (e.g. \"Click Accept invite\"). Returns the page after it.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": [
+                            "click",
+                            "type",
+                            "select",
+                            "press",
+                            "navigate",
+                            "scroll",
+                            "wait",
+                            "look"
+                        ]
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "ref": {
+                        "type": "string",
+                        "description": "Element ref, like e12."
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "submit": {
+                        "type": "boolean"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": [
+                            "down",
+                            "up"
+                        ]
+                    },
+                    "seconds": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "action",
+                    "label"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "browser_close",
+            "class": "BrowserClose",
+            "group": "browser",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Close the test browser when the testing is done (it also closes by itself after 10 idle minutes).",
+            "input_schema": {
+                "type": "object",
+                "properties": {}
+            },
+            "note": null
+        },
+        {
+            "name": "browser_open",
+            "class": "BrowserOpen",
+            "group": "browser",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Open a real browser, logged in as this server's browser-test user, at a page of this backoffice (e.g. \"/\" or \"/planning\"), to carry out test steps like a tester. Replaces a browser that is already open. Returns the page: elements as [ref] role \"name\" and the visible text. Then use browser_act.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path on this server, default \"/\"."
+                    },
+                    "viewport": {
+                        "type": "string",
+                        "enum": [
+                            "desktop",
+                            "phone"
+                        ],
+                        "description": "Default desktop."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "browser_screenshot",
+            "class": "BrowserScreenshot",
+            "group": "browser",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Save a screenshot of the open test browser as evidence. Returns an attachment_id to pass to record_test_results for the step it shows. Take it when the result of a step is on the screen.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Short file name, e.g. RD-391-step-3."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "call_api",
+            "class": "CallApi",
+            "group": "api",
+            "runs_in": "door",
+            "kind": "write",
+            "qa_only": false,
+            "description": "Call a REST API endpoint of this backoffice as the logged-in user, through real HTTP with a one-time token that has the scopes of the user's rights. Returns status, time, size and the response as a table (the user can download it or chart it). GET runs immediately. POST/PUT/PATCH/DELETE change real data: they are shown to the user as a card and only sent when the user clicks Confirm (not allowed on this server: write calls only work on development/test environments). Fill in every :parameter of the path. Use describe_api first when you are not sure about parameters or body.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "method": {
+                        "type": "string",
+                        "enum": [
+                            "GET",
+                            "POST",
+                            "PUT",
+                            "PATCH",
+                            "DELETE"
+                        ]
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Concrete path, e.g. /api/v1/users/12 (no :parameters left)."
+                    },
+                    "query": {
+                        "type": "object",
+                        "description": "Query string parameters, e.g. {\"limit\": 10, \"campaign_id\": 5}."
+                    },
+                    "body": {
+                        "description": "JSON body for POST/PUT/PATCH/DELETE (object or array)."
+                    }
+                },
+                "required": [
+                    "method",
+                    "path"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "check_import_file",
+            "class": "CheckImportFile",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Check an attached Excel/CSV file before importing it with the REX Import screen: which headers match import columns, missing mandatory columns, formulas (the import refuses the whole file), the active sheet, empty mandatory cells, format rules (email, phone, date, numeric, password), names that are not found (chain, country, collector email, ...) and would be imported empty or created, duplicates, and for calls the project checks (locations in the project clusters, dates within the project, collectors in the project teams, overlapping calls). Imports nothing. type: locations, location_meta (multiple-entry location meta), calls (planning board calls import: Location ID, User ID, Planned Date, ...; needs project_id, find it with search_entities), planning (older planning items import with Collector Email), users, units. One call checks everything; do not retry with other types.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "attachment_id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "locations",
+                            "location_meta",
+                            "calls",
+                            "planning",
+                            "users",
+                            "units"
+                        ]
+                    },
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) the calls or planning items are for; required for calls."
+                    },
+                    "client_id": {
+                        "type": "integer",
+                        "description": "Client chosen in the Import screen (locations, location meta: client meta columns; lookups). Default: the project's client."
+                    },
+                    "sheet": {
+                        "type": "string",
+                        "description": "Sheet to check; default the active sheet (the one the import reads)."
+                    }
+                },
+                "required": [
+                    "attachment_id",
+                    "type"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "check_project_setup",
+            "class": "CheckProjectSetup",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Check how a project is set up and find problems and improvements, with exact evidence: settings that conflict or have no effect, teams, activities (unpublished, empty, unit flows without lists), logic (one condition per location instead of location meta, conditions that never match, unreachable flow nodes), clusters and locations (large clusters not assigned to anyone, inactive locations, missing coordinates), location meta and unit meta used in conditions (missing, empty or unknown values) and planning. Use it for \"check my project setup\", \"what is wrong with this project\", \"why does nobody see this activity\". Findings are ordered critical, warning, tip, info.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project id (checklists.id)."
+                    },
+                    "areas": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "settings",
+                                "team",
+                                "activities",
+                                "logic",
+                                "locations",
+                                "meta",
+                                "planning"
+                            ]
+                        },
+                        "description": "Only these areas; omit for a full check."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "column_usage",
+            "class": "ColumnUsage",
+            "group": "code",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Data impact of changing or removing a project setting (DB checklists column) or activity setting (checklist_items column): the values in use with how many projects/activities have each (running vs archived, number of clients, example ids), and the code lines that read the column in every repository. Use it for \"what is affected if we change/remove X\", \"is X still used\". For other combinations write SQL with run_sql over v_project_settings / v_activity_settings.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "column": {
+                        "type": "string",
+                        "description": "Column name, e.g. always_show_unplanned or checklist_items.use_lsv."
+                    }
+                },
+                "required": [
+                    "column"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "describe_action",
+            "class": "DescribeAction",
+            "group": "actions",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Describe one action from list_actions: what it does, the rights it needs and its input (JSON schema), so you can call propose_action with the right input.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "describe_api",
+            "class": "DescribeApi",
+            "group": "api",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Describe one API endpoint from its controller code: the controller method and file, path parameters, query parameters ($_GET / request->get), JSON body fields (parseRequestBody), the token scopes it checks (hasScope), and the source of the method. Use it before call_api to know which parameters and body to send, and to explain an endpoint to a developer or tester.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "method": {
+                        "type": "string",
+                        "enum": [
+                            "GET",
+                            "POST",
+                            "PUT",
+                            "PATCH",
+                            "DELETE"
+                        ]
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Path as listed (e.g. /api/v1/users/:user_id) or a concrete one (/api/v1/users/12)."
+                    }
+                },
+                "required": [
+                    "method",
+                    "path"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "describe_form",
+            "class": "DescribeForm",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "List the questions of an activity (question form or flow) with their question_id, label and type, and whether answers are stored for them. Call this before query_answers to find the question ids.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "activity_id": {
+                        "type": "integer",
+                        "description": "Activity id (from search_entities type activity)."
+                    }
+                },
+                "required": [
+                    "activity_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "find_code_changes",
+            "class": "FindCodeChanges",
+            "group": "code",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": null,
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Ticket key, e.g. RBR-9610."
+                    }
+                },
+                "required": [
+                    "ticket"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "find_implementation",
+            "class": "FindImplementation",
+            "group": "code",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Find where something is implemented in the code (all repositories): give a screen label (\"Re-offer Job\"), a URL or path (\"/pm/1/2/settings/v2\"), a setting/DB column (always_show_unplanned) or a function/class name. Labels are followed through their translation key to the templates, JS and PHP that use it; URLs to the route and controller. Returns file:line hits grouped by layer (route, controller, helper, template, javascript, app, migration...). Then use read_code to read the relevant parts and explain the flow.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "term": {
+                        "type": "string",
+                        "description": "Label, URL/path, column or code name to look for."
+                    }
+                },
+                "required": [
+                    "term"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "find_setup_usage",
+            "class": "FindSetupUsage",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Find which projects and activities use something in their setup, across all projects the user may see: kind node_type (flow/audit flow node types such as \"Add to activity\", \"Logic\", \"KPI\", \"Photo\"), question_type (form question types such as \"Radio Yes No\", \"Grid v2\", \"Barcode Scanner\", or vraag with an input_type), activity_type (form based questionnaire, flow based questionnaire, audit flow) or question_text (words in a question or node label). value is the name or the screen label; leave it empty to list all node/question/activity types with how many projects use them. Running projects with active, published activities come first, so the first rows suit testing. Use it for \"which project uses X\", \"find a project with X for testing\", \"is node type X still used\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "node_type",
+                            "question_type",
+                            "activity_type",
+                            "question_text"
+                        ]
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "Type name or screen label (e.g. \"Add to activity\" or add_to_activity), or the text to find. Empty: overview of all types."
+                    },
+                    "input_type": {
+                        "type": "string",
+                        "description": "question_type only: input type of an open question, e.g. number, date, time, decimal, valuta."
+                    },
+                    "campaign_id": {
+                        "type": "integer",
+                        "description": "Only this campaign."
+                    },
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Only this project."
+                    },
+                    "client_id": {
+                        "type": "integer",
+                        "description": "Only this client."
+                    },
+                    "include_archived": {
+                        "type": "boolean",
+                        "description": "Also archived (deleted) projects. Default false."
+                    }
+                },
+                "required": [
+                    "kind"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "get_code_diff",
+            "class": "GetCodeDiff",
+            "group": "code",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Show the diff of a ticket branch (e.g. origin/rbr/9610, everything it adds to the base branch) or of a single commit hash, optionally limited to one file path. Prefer one file at a time for large changes.",
+            "input_schema": null,
+            "note": "Input schema is built at run time (it lists the repositories configured in ai.code_review.repos)."
+        },
+        {
+            "name": "get_invite_status",
+            "class": "GetInviteStatus",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Invites sent to field users for planning items. invite_status: invited (sent, no answer yet), accepted (the call is theirs), declined, taken_by_other (someone else got the call), not_sent (invitee added, invite not sent yet). Dates filter on the planned date of the planning item. Returns counts per group; use group_by \"decline_reason\" to see why invites were declined.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "campaign_id": {
+                        "type": "integer",
+                        "description": "Only this campaign."
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Only these projects."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Start date, inclusive, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "End date, inclusive, YYYY-MM-DD."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "Only this (field) user."
+                    },
+                    "invite_status": {
+                        "type": "string",
+                        "enum": [
+                            "invited",
+                            "accepted",
+                            "declined",
+                            "taken_by_other",
+                            "not_sent"
+                        ]
+                    },
+                    "group_by": {
+                        "type": "string",
+                        "enum": [
+                            "invite_status",
+                            "project",
+                            "user",
+                            "decline_reason",
+                            "date",
+                            "week"
+                        ]
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "get_jira_ticket",
+            "class": "GetJiraTicket",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Read a Jira ticket (e.g. RBR-9473): summary, type, status, description, useful fields such as the URL where the issue happens, the latest comments (often containing reproduction steps) and attachment names. Attachments themselves (screenshots, videos) cannot be read.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "Ticket key, e.g. RBR-9473."
+                    }
+                },
+                "required": [
+                    "key"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "get_module_knowledge",
+            "class": "GetModuleKnowledge",
+            "group": "knowledge",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "How a module of the REX backoffice or field app works NOW: the approved summary (what it does, settings and options, rules and limits, recent changes, watch out; every statement names its Jira ticket; checked against the code) plus its newest tickets. Use it FIRST for questions about how a feature, screen or setting works or why it behaves a certain way; then search_knowledge (with module) or read a ticket for details or history. Modules: locations (Locations and clusters), location_meta (Location meta), units (Units, products and unit meta), forms (Activities and forms), flows (Flow editor and nodes), logic (Logic and conditions), project_setup (Campaigns, projects and settings), planning_board (Planning board), planning (Planning items and calls), invites (Invites and auto scheduling), quality_control (Quality control), app_shell (App: shell, resources and navigation), app_login (App: login, account and 2FA), app_home (App: home and project lists), app_locations (App: locations, picker and sync lists), app_planning (App: planning and calendar), app_visits (App: check-in, check-out and visits), app_sync (App: offline storage and sync), app_forms (App: forms and question types), app_flows (App: flow engine and nodes), app_units (App: units and product lists), app_bounded (App: bounded (carried-over) data), app_photos (App: camera, photos and image recognition), app_reports (App: visit summary, reports and KPIs), app_portal (App: expenses, payments and availability), app_missions (App: missions, news, briefing and binder), imports (Imports), exports (Exports), api (REST API), users (Users, teams and rights), payroll (Payroll and expenses), client_portal (Client portal), dashboards (Dashboards and reports), photos (Photos and image recognition), notifications (Notifications and email), client_integrations (Client-specific integrations), ask_rex (Ask REX (AI assistant)).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "module": {
+                        "type": "string",
+                        "enum": [
+                            "locations",
+                            "location_meta",
+                            "units",
+                            "forms",
+                            "flows",
+                            "logic",
+                            "project_setup",
+                            "planning_board",
+                            "planning",
+                            "invites",
+                            "quality_control",
+                            "app_shell",
+                            "app_login",
+                            "app_home",
+                            "app_locations",
+                            "app_planning",
+                            "app_visits",
+                            "app_sync",
+                            "app_forms",
+                            "app_flows",
+                            "app_units",
+                            "app_bounded",
+                            "app_photos",
+                            "app_reports",
+                            "app_portal",
+                            "app_missions",
+                            "imports",
+                            "exports",
+                            "api",
+                            "users",
+                            "payroll",
+                            "client_portal",
+                            "dashboards",
+                            "photos",
+                            "notifications",
+                            "client_integrations",
+                            "ask_rex"
+                        ],
+                        "description": "Module key."
+                    }
+                },
+                "required": [
+                    "module"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "get_planning_items",
+            "class": "GetPlanningItems",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Count or list planning items (calls = planned work at a location on a date). Status is one of: open, assigned, in_progress, visited, finished, deleted (finished = visit done and completed; visited = visit started but not completed; assigned = has a user but no visit yet). Filters on planned date, project, campaign, user, location, status. group_by \"none\" lists items (max 200) plus the total; other group_by values return counts per status per group.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "campaign_id": {
+                        "type": "integer",
+                        "description": "Only this campaign."
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Only these projects."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Start date, inclusive, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "End date, inclusive, YYYY-MM-DD."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "Only this (field) user."
+                    },
+                    "location_id": {
+                        "type": "integer",
+                        "description": "Only this location."
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "assigned",
+                            "in_progress",
+                            "visited",
+                            "finished",
+                            "deleted"
+                        ]
+                    },
+                    "include_deleted": {
+                        "type": "boolean",
+                        "description": "Include removed calls (is_deleted). Default false."
+                    },
+                    "group_by": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "status",
+                            "project",
+                            "campaign",
+                            "user",
+                            "location",
+                            "date",
+                            "week",
+                            "month"
+                        ]
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "get_project_setup",
+            "class": "GetProjectSetup",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Show how a project is set up. Sections: overview (counts of activities, teams, managers, clusters, locations, meta, triggers and planning), settings (all project settings with their meaning), activities (type, published, questions/nodes, activity lists), conditions (every logic rule: activity show/hide logic, flow logic nodes, activity list conditions, question logic), clusters (size, assignment to teams/users, manager, shared with other projects), location_meta (meta types available to the project: scope, simple or structured with its fields, entries per location, user specific, how many locations have a value or entries, use in conditions and Location Meta nodes), location_meta_values (needs meta_id: for simple meta the values across the project locations; for structured meta per field how many entries fill it and its most common values; entries of a user-specific type are only the asking user's own), unit_meta, teams. Use it to answer any question about a project's setup.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project id (checklists.id)."
+                    },
+                    "section": {
+                        "type": "string",
+                        "enum": [
+                            "overview",
+                            "settings",
+                            "activities",
+                            "conditions",
+                            "clusters",
+                            "location_meta",
+                            "location_meta_values",
+                            "unit_meta",
+                            "teams"
+                        ],
+                        "description": "Default overview."
+                    },
+                    "meta_id": {
+                        "type": "integer",
+                        "description": "Location meta id, for section location_meta_values."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "get_qc_summary",
+            "class": "GetQcSummary",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Quality Control (QC, also called audit/approval) summary of visits: approved, rejected (incl. reopened) and open (not yet reviewed) counts and approval rate per group. rejected_reopened is the part of rejected that was reopened for a revisit (already included in rejected, not extra). Use group_by \"rejected_reason\" to see why visits were rejected. Filters on visit date (check-in), project, campaign, user and location.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "campaign_id": {
+                        "type": "integer",
+                        "description": "Only this campaign."
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Only these projects."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Start date, inclusive, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "End date, inclusive, YYYY-MM-DD."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "Only this (field) user."
+                    },
+                    "location_id": {
+                        "type": "integer",
+                        "description": "Only this location."
+                    },
+                    "group_by": {
+                        "type": "string",
+                        "enum": [
+                            "project",
+                            "campaign",
+                            "user",
+                            "location",
+                            "date",
+                            "week",
+                            "month",
+                            "qc_status",
+                            "rejected_reason"
+                        ]
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "get_test_plan",
+            "class": "GetTestPlan",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Show the saved test plan of a Jira ticket: every step with what to do and expect, its result per round (pass, fail, blocked), the latest note, tester and screenshot. Use it to continue or hand over testing, to retest, for a developer asking which step failed, or before writing a test report. Without ticket: the recently updated plans with their counts.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Jira key, e.g. RD-391. Leave out for the list."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "get_test_results",
+            "class": "GetTestResults",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Read what happened to the QA test data of a ticket after it was created (after the tester clicked through the ticket): test project settings, activities, planning items (status, user, date, rescheduled/deleted), invites (invited/accepted/declined + reason), visits (QC status, rejected reason, answers stored), rows the tester added, e-mails queued and app log actions. Each row says whether it came from the test data or was added during the test, and whether it changed after setup. Use it for \"verify / check the results of <ticket>\" and compare with the expected results of the test plan.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Ticket key used as test data tag, e.g. RBR-9610."
+                    }
+                },
+                "required": [
+                    "ticket"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "get_visits",
+            "class": "GetVisits",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Count or list executed visits (check-ins by field users). Filters on visit date (check-in), project, campaign, user, location and QC status. group_by \"none\" lists the most recent visits (max 200) plus the total count; any other group_by returns counts per group with approved/rejected/open QC counts and average visit duration.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "campaign_id": {
+                        "type": "integer",
+                        "description": "Only this campaign."
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Only these projects."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Start date, inclusive, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "End date, inclusive, YYYY-MM-DD."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "Only this (field) user."
+                    },
+                    "location_id": {
+                        "type": "integer",
+                        "description": "Only this location."
+                    },
+                    "qc_status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "approved",
+                            "rejected"
+                        ]
+                    },
+                    "include_test": {
+                        "type": "boolean",
+                        "description": "Include test visits. Default false."
+                    },
+                    "group_by": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "project",
+                            "campaign",
+                            "user",
+                            "location",
+                            "date",
+                            "week",
+                            "month",
+                            "qc_status"
+                        ]
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "list_actions",
+            "class": "ListActions",
+            "group": "actions",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "List the backoffice changes you can make for the user (after their Confirm): name, area and what it does. Use it when the user asks to change, create, delete, move, assign, tag, approve ... something, then describe_action and propose_action. Filter by area (planning, project_setup, master_data, expenses) or words.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "area": {
+                        "type": "string"
+                    },
+                    "words": {
+                        "type": "string",
+                        "description": "Words that should appear in the name or description."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "list_ai_verdicts",
+            "class": "ListAiVerdicts",
+            "group": "qc",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "List visits of a project with their latest AI verification verdict and score, filtered by verdict (approve, reject, manual_review, not_verified), QC status, score range and check-in dates. Use it for \"which visits did the AI say to reject\", \"open visits the AI would approve\", \"what is left to verify\". Riskiest first.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer"
+                    },
+                    "verdict": {
+                        "type": "string",
+                        "enum": [
+                            "approve",
+                            "reject",
+                            "manual_review",
+                            "not_verified",
+                            "any"
+                        ],
+                        "description": "Default any."
+                    },
+                    "qc_status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "approved",
+                            "rejected",
+                            "all"
+                        ],
+                        "description": "Default open."
+                    },
+                    "max_score": {
+                        "type": "integer",
+                        "description": "Only visits with an AI score at most this."
+                    },
+                    "min_score": {
+                        "type": "integer",
+                        "description": "Only visits with an AI score at least this."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Check-in from, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "Check-in until, inclusive, YYYY-MM-DD."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "list_apis",
+            "class": "ListApis",
+            "group": "api",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "List the REST API endpoints of this backoffice (routes/api.php, token-protected ones): HTTP method, path with :parameters, controller and method, read or write. Filter with words (e.g. \"users\", \"lists\", \"locations meta\") and/or an HTTP method. Use it to find the endpoint before describe_api or call_api.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "search": {
+                        "type": "string",
+                        "description": "Words that must all appear in the path, controller or method name."
+                    },
+                    "method": {
+                        "type": "string",
+                        "enum": [
+                            "GET",
+                            "POST",
+                            "PUT",
+                            "PATCH",
+                            "DELETE"
+                        ],
+                        "description": "Only this HTTP method."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "open_page",
+            "class": "OpenPage",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Get a link to a backoffice page, shown to the user as a button. This is the only way to give links. Pages other than \"reports\" and \"campaign\" need a project_id; \"campaign\" needs a campaign_id. \"project\" is the project overview; \"project_settings\" holds the start/end dates and settings; planning imports are on \"planning_calls\"; \"activities\" lists the project's forms and flows; \"activity_editor\" opens the form or flow editor of one activity and needs activity_id. Call it once per page you want to link.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "string",
+                        "enum": [
+                            "campaign",
+                            "project",
+                            "project_settings",
+                            "project_managers",
+                            "automatic_invite_triggers",
+                            "planning_calls",
+                            "planning_invites",
+                            "planning_call_assignment",
+                            "planning_progress_monitor",
+                            "planning_time_and_attendance",
+                            "planning_calendar",
+                            "quality_control",
+                            "visit_overview",
+                            "result_dashboard",
+                            "activities",
+                            "locations",
+                            "location_clusters",
+                            "users",
+                            "teams",
+                            "unit_lists",
+                            "gallery",
+                            "briefing",
+                            "expenses_claims",
+                            "variable_pay",
+                            "activity_logs",
+                            "activity_editor",
+                            "reports"
+                        ]
+                    },
+                    "project_id": {
+                        "type": "integer"
+                    },
+                    "campaign_id": {
+                        "type": "integer"
+                    },
+                    "activity_id": {
+                        "type": "integer",
+                        "description": "For activity_editor."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Button text."
+                    }
+                },
+                "required": [
+                    "page"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "propose_action",
+            "class": "ProposeAction",
+            "group": "actions",
+            "runs_in": "door",
+            "kind": "write",
+            "qa_only": false,
+            "description": "Propose a backoffice change from list_actions with its input (see describe_action). The input is checked and the user sees a card with exactly what will change; it is only done when they click Confirm. Look up the ids first (search_entities, get_planning_items, run_sql) and use the ids the user means; never guess them.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Action name from list_actions."
+                    },
+                    "input": {
+                        "type": "object",
+                        "description": "The action's input, as describe_action gives it."
+                    }
+                },
+                "required": [
+                    "name",
+                    "input"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "propose_answer_correction",
+            "class": "ProposeAnswerCorrection",
+            "group": "qc",
+            "runs_in": "door",
+            "kind": "write",
+            "qa_only": false,
+            "description": "Propose changing one answer of a visit during Quality Control, e.g. to the suggested answer of a verify_visit finding where the photo contradicts the answer, when the user asks for it. response_id is the answer id from verify_visit. Works for yes/no, single choice (give the option text), numbers and open questions; other types are changed on the visit page. Shown as a card; nothing changes until the user clicks Confirm. Only for open visits.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "visit_id": {
+                        "type": "integer"
+                    },
+                    "response_id": {
+                        "type": "integer",
+                        "description": "Answer id (responses.id) from verify_visit."
+                    },
+                    "answer": {
+                        "type": "string",
+                        "description": "The new answer: Yes / No, the option text, a number or text."
+                    }
+                },
+                "required": [
+                    "visit_id",
+                    "response_id",
+                    "answer"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "propose_cleanup",
+            "class": "ProposeCleanup",
+            "group": "qa",
+            "runs_in": "door",
+            "kind": "write",
+            "qa_only": true,
+            "description": "Propose removing all QA test data created for a ticket with propose_test_data (and planning items, invites and visits testers added to those test projects). Shown as a card; runs only after Confirm.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Ticket key, e.g. RBR-9610."
+                    }
+                },
+                "required": [
+                    "ticket"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "propose_jira_comment",
+            "class": "ProposeJiraComment",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Propose posting a test report as a comment on a Jira ticket, after the tester asked for it. Shown as a card with a preview; it is posted only when the tester clicks Confirm. The report is markdown: headings, paragraphs, lists, tables, **bold** and `code` are kept.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Jira key, e.g. RBR-9610."
+                    },
+                    "report": {
+                        "type": "string",
+                        "description": "The comment text (markdown), exactly as it should appear."
+                    }
+                },
+                "required": [
+                    "ticket",
+                    "report"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "propose_qc_decision",
+            "class": "ProposeQcDecision",
+            "group": "qc",
+            "runs_in": "door",
+            "kind": "write",
+            "qa_only": false,
+            "description": "Propose to approve or reject a visit in Quality Control, when the user asks for it (e.g. after verify_visit: \"reject it\", \"approve visit 5440\"). Shown as a card; nothing changes until the user clicks Confirm. A reject needs a short reason (use the suggested reject reason of verify_visit, or the user's words); it only rejects (no reopen or new planning item). Needs the right backoffice-qc-write and an open visit.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "visit_id": {
+                        "type": "integer"
+                    },
+                    "decision": {
+                        "type": "string",
+                        "enum": [
+                            "approve",
+                            "reject"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Reject reason shown to the field user and in reports."
+                    }
+                },
+                "required": [
+                    "visit_id",
+                    "decision"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "propose_test_data",
+            "class": "ProposeTestData",
+            "group": "qa",
+            "runs_in": "door",
+            "kind": "write",
+            "qa_only": true,
+            "description": "Propose creating test data for a ticket on this local test environment: a new campaign and project (with start/end dates and type), field users who can log in to the app, locations linked to the project, activities with questions, open planning items (one per location per date) and invites from all test users to all items. Nothing is created by this call: the tester sees a card and must click Confirm. Get client_id with search_entities type client. All data is tagged with the ticket and can be removed with propose_cleanup.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Ticket key used as tag, e.g. RBR-9610."
+                    },
+                    "client_id": {
+                        "type": "integer"
+                    },
+                    "campaign_name": {
+                        "type": "string",
+                        "description": "Default \"QA <ticket>\"."
+                    },
+                    "project_name": {
+                        "type": "string",
+                        "description": "Default \"QA <ticket>\"."
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "description": "Project start date, YYYY-MM-DD."
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "description": "Project end date, YYYY-MM-DD."
+                    },
+                    "project_type": {
+                        "type": "string",
+                        "enum": [
+                            "tactical",
+                            "strategic"
+                        ]
+                    },
+                    "enable_quality_control": {
+                        "type": "boolean"
+                    },
+                    "users": {
+                        "type": "integer",
+                        "description": "Number of field users, 0-10."
+                    },
+                    "locations": {
+                        "type": "integer",
+                        "description": "Number of locations, 0-20."
+                    },
+                    "activities": {
+                        "type": "array",
+                        "description": "Question forms to add to the project (max 5).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {
+                                    "type": "string"
+                                },
+                                "questions": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "label": {
+                                                "type": "string"
+                                            },
+                                            "type": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "yes_no",
+                                                    "number",
+                                                    "text",
+                                                    "single_choice",
+                                                    "multiple_choice",
+                                                    "photo"
+                                                ]
+                                            },
+                                            "options": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "description": "For multiple_choice."
+                                            }
+                                        },
+                                        "required": [
+                                            "label",
+                                            "type"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "label",
+                                "questions"
+                            ]
+                        }
+                    },
+                    "planning": {
+                        "type": "object",
+                        "properties": {
+                            "dates": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "YYYY-MM-DD, max 14."
+                            },
+                            "time_start": {
+                                "type": "string",
+                                "description": "HH:MM, default 09:00."
+                            },
+                            "time_end": {
+                                "type": "string",
+                                "description": "HH:MM, default 12:00."
+                            }
+                        }
+                    },
+                    "invites": {
+                        "type": "boolean",
+                        "description": "Invite all test users to all planning items."
+                    }
+                },
+                "required": [
+                    "ticket",
+                    "client_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "qc_ai_accuracy",
+            "class": "QcAiAccuracy",
+            "group": "qc",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Measure AI visit verification against the reviewers: for verified visits that were approved or rejected since, how often the AI verdict matched (approve = approved, reject = rejected; manual review is counted separately), the disagreements, and the feedback ratings. Optional project and date range (date of the verification).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Only this project (checklists.id)."
+                    },
+                    "batch_id": {
+                        "type": "integer",
+                        "description": "Only the visits of this batch, e.g. a benchmark from start_qc_batch."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Verified from, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "Verified until, inclusive, YYYY-MM-DD."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "qc_batch_status",
+            "class": "QcBatchStatus",
+            "group": "qc",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Progress of the user's background AI verification batches (start_qc_batch): visits done, failed and pending, and the verdicts so far. Without batch_id the 5 most recent. cancel: true stops a batch of the user (already verified visits keep their result); resume: true continues a paused batch and retries failed visits. For the verdicts per visit use list_ai_verdicts.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "batch_id": {
+                        "type": "integer"
+                    },
+                    "cancel": {
+                        "type": "boolean",
+                        "description": "Stop this batch."
+                    },
+                    "resume": {
+                        "type": "boolean",
+                        "description": "Continue a paused batch and retry its failed visits."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "qc_prescreen",
+            "class": "QcPrescreen",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Pre-screen visits of a project for Quality Control: flags visits worth a closer look, with a risk score and reasons: checked in far from the store, no GPS, very short compared with the project median, impossible times, done on another day than planned, overlapping visits of the same user at other stores, no answers stored. Default: QC-open visits of the last 14 days. It only reads; approving/rejecting stays on the Quality Control page.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project id (checklists.id)."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Check-in date from, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "Check-in date to, inclusive, YYYY-MM-DD."
+                    },
+                    "qc_status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "approved",
+                            "rejected",
+                            "all"
+                        ],
+                        "description": "Default open."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "Only this field user."
+                    },
+                    "min_score": {
+                        "type": "integer",
+                        "description": "Only visits with at least this risk score (default 1; 0 lists all)."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "query_answers",
+            "class": "QueryAnswers",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Aggregate the answers to questions of one activity (form/flow). Get question ids from describe_form first. mode \"summary\": per question the number of answers and, for numeric answers, avg/min/max. mode \"distribution\": for exactly one question, how often each answer value was given (choice answers are stored as option keys; map them with the options from describe_form). Optional group_by and filters on check-in date, location and user. Test and deleted visits are excluded.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "activity_id": {
+                        "type": "integer"
+                    },
+                    "question_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Max 10."
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "summary",
+                            "distribution"
+                        ]
+                    },
+                    "group_by": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "location",
+                            "city",
+                            "region",
+                            "user",
+                            "date",
+                            "week",
+                            "month"
+                        ]
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD, on check-in time."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD, inclusive."
+                    },
+                    "location_id": {
+                        "type": "integer"
+                    },
+                    "user_id": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "activity_id",
+                    "question_ids"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "read_attachment",
+            "class": "ReadAttachment",
+            "group": "core",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Read more of a file the user attached to a question (attachment id from the \"[Attached ... (attachment N)]\" line): rows of an Excel/CSV sheet (the first row is the header) with an optional filter, or lines of a text/log file. At most 200 rows per call; page with offset. Row numbers (from the user, the preview and check_import_file) are Excel row numbers with the header as row 1: Excel row N is offset N-2. Images and PDFs were shown with the question itself.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "attachment_id": {
+                        "type": "integer"
+                    },
+                    "sheet": {
+                        "type": "string",
+                        "description": "Sheet name; default the first sheet."
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "description": "First data row (0 = the row after the header) or first line, default 0."
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Rows or lines, default 100, max 200."
+                    },
+                    "filter": {
+                        "type": "string",
+                        "description": "Only rows or lines containing this text (case-insensitive)."
+                    }
+                },
+                "required": [
+                    "attachment_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "read_code",
+            "class": "ReadCode",
+            "group": "code",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Read lines of a file as they are on a branch or commit (default: the base branch), to see the context around a change or how a changed function is used. Max 300 lines per call.",
+            "input_schema": null,
+            "note": "Input schema is built at run time (it lists the repositories configured in ai.code_review.repos)."
+        },
+        {
+            "name": "record_qc_feedback",
+            "class": "RecordQcFeedback",
+            "group": "qc",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Record the user's feedback on the AI verification of a visit when they say it was right, partly right or wrong (e.g. \"the photo does show the promotion\", \"good catch\"). Store their own words as the comment. Used to measure and improve AI verification.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "visit_id": {
+                        "type": "integer"
+                    },
+                    "rating": {
+                        "type": "string",
+                        "enum": [
+                            "correct",
+                            "partly",
+                            "wrong"
+                        ]
+                    },
+                    "comment": {
+                        "type": "string",
+                        "description": "What was right or wrong, in the user's words."
+                    }
+                },
+                "required": [
+                    "visit_id",
+                    "rating"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "record_test_results",
+            "class": "RecordTestResults",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Record test results in the current round of a ticket's saved test plan when the tester reports them. One call per status: the step numbers with that status, the note in the tester's words, and attachment_id of a screenshot the tester attached to this question (from its \"[Attached ... (attachment N)]\" line), so a developer can see it. E.g. \"steps 1-2 passed, 3 failed: X, 4 blocked\" is three calls. Recording a step again overwrites its result in this round.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Jira key, e.g. RD-391."
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Step numbers with this status."
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "pass",
+                            "fail",
+                            "blocked"
+                        ]
+                    },
+                    "note": {
+                        "type": "string",
+                        "description": "What happened, in the tester's words."
+                    },
+                    "attachment_id": {
+                        "type": "integer",
+                        "description": "Screenshot attached with this question."
+                    }
+                },
+                "required": [
+                    "ticket",
+                    "steps",
+                    "status"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "run_code_checks",
+            "class": "RunCodeChecks",
+            "group": "code",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Run the automated checks on the PHP files changed by a ticket branch or commit: PHP syntax, PSR-12 (errors only) and PHPStan level 6, each on the version before and after the change. Only issues the change introduced are reported. Takes about 30-60 seconds.",
+            "input_schema": null,
+            "note": "Input schema is built at run time (it lists the repositories configured in ai.code_review.repos)."
+        },
+        {
+            "name": "run_sql",
+            "class": "RunSql",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Run one read-only MySQL 8 SELECT over the v_* views described in the system prompt, for questions the other tools cannot answer. Only the v_* views can be used (no other tables, no database names, no comments, no variables). Max 500 rows are returned; aggregate in SQL instead of fetching many rows.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "sql": {
+                        "type": "string",
+                        "description": "A single SELECT (or WITH ... SELECT) statement."
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Short title for the result table."
+                    }
+                },
+                "required": [
+                    "sql",
+                    "title"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "save_test_plan",
+            "class": "SaveTestPlan",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Save the test plan of a Jira ticket when the tester asks to save or keep it (e.g. after you wrote a plan): the steps in order as two lists of the same length, actions (what the tester does) and expected (what should happen). One plan per ticket; it outlives the chat, so the tester or a colleague can continue it later and retest. Without replace the steps are added after the existing ones; replace swaps all steps, only possible before any result was recorded.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Jira key, e.g. RD-391."
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Short name of the plan, e.g. the ticket summary."
+                    },
+                    "actions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Step 1, 2, ...: what the tester does."
+                    },
+                    "expected": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Per step, what should happen."
+                    },
+                    "replace": {
+                        "type": "boolean",
+                        "description": "Replace all existing steps (only before results exist)."
+                    }
+                },
+                "required": [
+                    "ticket",
+                    "actions"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "search_code",
+            "class": "SearchCode",
+            "group": "code",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Search a repository for plain text (case-insensitive, not a regex), e.g. a changed function name, translation key, route or column, to find what else uses it and could be affected. Default: the base branch.",
+            "input_schema": null,
+            "note": "Input schema is built at run time (it lists the repositories configured in ai.code_review.repos)."
+        },
+        {
+            "name": "search_entities",
+            "class": "SearchEntities",
+            "group": "core",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Find clients, campaigns, projects, activities (forms/flows), locations or users by (part of) their name. Use it to get ids before calling the other tools. Returns at most 25 matches.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "client",
+                            "campaign",
+                            "project",
+                            "activity",
+                            "location",
+                            "user"
+                        ]
+                    },
+                    "query": {
+                        "type": "string",
+                        "description": "Text to search for. Empty lists the most recent items."
+                    }
+                },
+                "required": [
+                    "type"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "search_knowledge",
+            "class": "SearchKnowledge",
+            "group": "knowledge",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Search the REX knowledge base: finished Jira tickets (RD and FR = features, RBR and R3 = bug fixes, TS = reviews, SR = support) with what was built and its rules. Use it when a question mentions a feature, setting, screen, node type, table or term you do not know or are unsure about, or asks how or why something works. Returns the best matching tickets with an excerpt; then read the most relevant one in full with ticket. Tickets describe what was planned: when live data or code shows otherwise, they win.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Words to search for, e.g. \"location meta user specific entries\"."
+                    },
+                    "ticket": {
+                        "type": "string",
+                        "description": "Read this ticket in full instead, e.g. RD-365."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "feature",
+                            "bug",
+                            "review",
+                            "support"
+                        ],
+                        "description": "Only this kind of ticket."
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Results, default 5, max 10."
+                    },
+                    "include_old": {
+                        "type": "boolean",
+                        "description": "Also tickets not changed for years. Only for history questions (\"when was X introduced\", \"how did it work before\")."
+                    },
+                    "module": {
+                        "type": "string",
+                        "enum": [
+                            "locations",
+                            "location_meta",
+                            "units",
+                            "forms",
+                            "flows",
+                            "logic",
+                            "project_setup",
+                            "planning_board",
+                            "planning",
+                            "invites",
+                            "quality_control",
+                            "app_shell",
+                            "app_login",
+                            "app_home",
+                            "app_locations",
+                            "app_planning",
+                            "app_visits",
+                            "app_sync",
+                            "app_forms",
+                            "app_flows",
+                            "app_units",
+                            "app_bounded",
+                            "app_photos",
+                            "app_reports",
+                            "app_portal",
+                            "app_missions",
+                            "imports",
+                            "exports",
+                            "api",
+                            "users",
+                            "payroll",
+                            "client_portal",
+                            "dashboards",
+                            "photos",
+                            "notifications",
+                            "client_integrations",
+                            "ask_rex"
+                        ],
+                        "description": "Only tickets of this module (see get_module_knowledge). Leave out when the module is unclear or nothing was found in it."
+                    }
+                }
+            },
+            "note": null
+        },
+        {
+            "name": "start_qc_batch",
+            "class": "StartQcBatch",
+            "group": "qc",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Propose verifying many visits of a project with AI in the background, when the user asks (e.g. \"verify all open visits of last week\"). kind verify: visits by QC status (default open) not verified yet. kind benchmark: visits reviewers already approved or rejected (half of each where possible), to measure how often the AI agrees; report it later with qc_ai_accuracy (batch_id). Shown as a card with the number of visits and the estimated cost; it starts on Confirm and runs a few visits per minute. For 1-3 visits use verify_visit instead.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklists.id)."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "verify",
+                            "benchmark"
+                        ],
+                        "description": "Default verify."
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Check-in from, YYYY-MM-DD."
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "Check-in until, inclusive, YYYY-MM-DD."
+                    },
+                    "qc_status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "approved",
+                            "rejected",
+                            "all"
+                        ],
+                        "description": "kind verify only; default open."
+                    },
+                    "include_verified": {
+                        "type": "boolean",
+                        "description": "Also visits already verified with the current prompt. Default false."
+                    },
+                    "max_visits": {
+                        "type": "integer",
+                        "description": "At most this many visits (default and maximum ai.qc.max_batch, 200)."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "start_test_round",
+            "class": "StartTestRound",
+            "group": "qa",
+            "runs_in": "brain",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Start the next test round of a saved test plan when the tester retests a ticket (e.g. after a fix came back). Earlier rounds keep their results. Then show the steps that failed or were blocked in the previous round first.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "description": "Jira key, e.g. RD-391."
+                    }
+                },
+                "required": [
+                    "ticket"
+                ]
+            },
+            "note": null
+        },
+        {
+            "name": "verify_visit",
+            "class": "VerifyVisit",
+            "group": "qc",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Verify visits with AI for Quality Control: checks the visit rules (check-in distance, duration, day, overlapping visits, photo location, required questions), checks every photo against the answers with image recognition (supports / contradicts / unclear, photo quality, photos of screens) and finds answers that contradict each other. Returns a suggested verdict (approve, reject or manual_review), a score 0-100, a suggested reject reason and the findings. Up to 3 visits per call (each takes 10-40 seconds); an unchanged visit returns its last result at once unless force is true.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "visit_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Visit ids (visits.id), at most 3."
+                    },
+                    "force": {
+                        "type": "boolean",
+                        "description": "Verify again even when the visit did not change. Default false."
+                    }
+                },
+                "required": [
+                    "visit_ids"
+                ]
+            },
+            "note": null
+        }
+    ],
+    "actions": [
+        {
+            "name": "set_expense_claim_status",
+            "class": "Expenses\\SetExpenseClaimStatus",
+            "area": "expenses",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-expenses-claims"
+            ],
+            "description": "Accept, reject (with a reason), reopen or mark processed (paid out) expense claims of field users, e.g. \"accept expense claims 812 and 813\", \"reject claim 812 because the receipt is missing\", \"mark the accepted claims of project X processed\". Processed claims are locked; only accepted claims can be marked processed.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "claim_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Expense claim ids (max 200)."
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "accept",
+                            "reject",
+                            "reopen",
+                            "processed"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Reason, shown to the field user (mostly for reject)."
+                    }
+                },
+                "required": [
+                    "claim_ids",
+                    "status"
+                ]
+            }
+        },
+        {
+            "name": "set_variable_pay_status",
+            "class": "Expenses\\SetVariablePayStatus",
+            "area": "expenses",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-expenses-claims"
+            ],
+            "description": "Accept, reject (with a reason), reopen or mark processed the variable pay of calls (qc_pay rows), e.g. \"accept the variable pay rows 5501 and 5502\", \"reject variable pay 5501, wrong rate\". Processed rows are locked unless you have reopen-processed-payroll; marking processed needs the dev right.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "pay_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Variable pay (qc_pay) ids (max 200)."
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "accept",
+                            "reject",
+                            "reopen",
+                            "processed"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Reason, shown to the field user (mostly for reject)."
+                    }
+                },
+                "required": [
+                    "pay_ids",
+                    "status"
+                ]
+            }
+        },
+        {
+            "name": "create_location",
+            "class": "MasterData\\CreateLocation",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Create a location (store), as the New location form does: name, street, number, postal code, city, country, optionally chain, location type and location clusters to add it to. The GPS position is looked up from the address.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "street_name": {
+                        "type": "string"
+                    },
+                    "street_number": {
+                        "type": "string"
+                    },
+                    "street_number_extension": {
+                        "type": "string"
+                    },
+                    "postal_code": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string",
+                        "description": "Country, by name, code or id."
+                    },
+                    "chain": {
+                        "type": "string",
+                        "description": "Chain (location group), by name or id."
+                    },
+                    "location_type": {
+                        "type": "string",
+                        "description": "Location type, by label or id; leave out for a normal location."
+                    },
+                    "clusters": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Location clusters to add it to, by name or id."
+                    }
+                },
+                "required": [
+                    "name",
+                    "city",
+                    "country"
+                ]
+            }
+        },
+        {
+            "name": "create_user",
+            "class": "MasterData\\CreateUser",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Create a backoffice/app user, as the New user form does: first and last name, e-mail, role, address, city, optionally phone, title, postal code, country, language, timezone, date of birth and user teams. No password is set in the chat: the user sets one with \"Forgot password\" (or an admin on the user card).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "last_name_preposition": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "business_type": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "postal_code": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string",
+                        "description": "Country, by name, code or id."
+                    },
+                    "language": {
+                        "type": "string",
+                        "description": "Language, by name, short label or id; default English."
+                    },
+                    "role": {
+                        "type": "string",
+                        "description": "User role, by name or id (e.g. Collector)."
+                    },
+                    "date_of_birth": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD."
+                    },
+                    "teams": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "User teams to add the user to, by name or id."
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "description": "Default true."
+                    }
+                },
+                "required": [
+                    "first_name",
+                    "last_name",
+                    "email",
+                    "role",
+                    "address",
+                    "city"
+                ]
+            }
+        },
+        {
+            "name": "run_import",
+            "class": "MasterData\\RunImport",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-import"
+            ],
+            "description": "Import an attached Excel/CSV file with the REX import (as the Import screen): locations, location_meta (location meta columns \"#<id> name\"), users, units, calls or planning items of a project. mode insert adds rows; mode update changes existing rows found by the match_on headers (e.g. \"ID\", \"Planning ID\"). The Confirm card shows which columns are imported and how many rows are added/updated/skipped. Check the file with check_import_file first.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "attachment_id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "locations",
+                            "location_meta",
+                            "users",
+                            "units",
+                            "calls",
+                            "planning"
+                        ]
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "insert",
+                            "update"
+                        ],
+                        "description": "Default insert."
+                    },
+                    "match_on": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "update: sheet headers that find the existing rows."
+                    },
+                    "project_id": {
+                        "type": "integer",
+                        "description": "calls and planning: the project (checklist)."
+                    },
+                    "client": {
+                        "type": "string",
+                        "description": "locations, location_meta, users: the client (name or id), as chosen on the Import screen."
+                    },
+                    "clusters": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "locations: clusters to add new locations to (name or id)."
+                    },
+                    "unit_type": {
+                        "type": "string",
+                        "description": "units: the unit type (label or id)."
+                    },
+                    "add_remaining": {
+                        "type": "boolean",
+                        "description": "update: also insert rows that match nothing. Default false."
+                    }
+                },
+                "required": [
+                    "attachment_id",
+                    "type"
+                ]
+            }
+        },
+        {
+            "name": "save_brand",
+            "class": "MasterData\\SaveBrand",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Add a brand to a client (client + name), rename a brand (brand_id + name) or deactivate it (brand_id, active false). E.g. \"add brand Sunny Juice to client Acme Foods\", \"rename brand 33 to Sunny\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "client": {
+                        "type": "string",
+                        "description": "Client by name or id (for a new brand)."
+                    },
+                    "brand_id": {
+                        "type": "integer",
+                        "description": "Existing brand to rename or deactivate."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                }
+            }
+        },
+        {
+            "name": "save_client",
+            "class": "MasterData\\SaveClient",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Create a client (give name, no client_id) or change a client's general fields: name, external id, address (street, number, extension, postal code, city, region, country), company phone and e-mail, or active (false deactivates it). E.g. \"create client Acme Foods\", \"change the e-mail of client 115 to info@acme.example\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "client_id": {
+                        "type": "integer",
+                        "description": "Leave out to create a new client."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "external_id": {
+                        "type": "string"
+                    },
+                    "street": {
+                        "type": "string"
+                    },
+                    "street_number": {
+                        "type": "string"
+                    },
+                    "street_number_extension": {
+                        "type": "string"
+                    },
+                    "postal_code": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "region": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string",
+                        "description": "Country, by name, code or id."
+                    },
+                    "company_phone": {
+                        "type": "string"
+                    },
+                    "company_mail": {
+                        "type": "string"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                }
+            }
+        },
+        {
+            "name": "save_unit",
+            "class": "MasterData\\SaveUnit",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Create a unit (product/SKU: give unit_type and label, optionally client), change a unit's label, EAN, external id, client or brand (unit_id + fields), or delete it (unit_id, deleted true: it also leaves every unit list). E.g. \"add SKU Sunny Juice 1L of client Acme Foods as a Product\", \"set the EAN of unit 4411 to 8712345678906\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "unit_id": {
+                        "type": "integer",
+                        "description": "Leave out to create a unit."
+                    },
+                    "unit_type": {
+                        "type": "string",
+                        "description": "Unit type by name or id (for a new unit)."
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "ean": {
+                        "type": "string"
+                    },
+                    "external_id": {
+                        "type": "string"
+                    },
+                    "client": {
+                        "type": "string",
+                        "description": "Client by name or id; empty text removes it."
+                    },
+                    "brand": {
+                        "type": "string",
+                        "description": "Brand of the unit's client, by name or id; empty text removes it."
+                    },
+                    "deleted": {
+                        "type": "boolean",
+                        "description": "true deletes the unit."
+                    }
+                }
+            }
+        },
+        {
+            "name": "set_location_active",
+            "class": "MasterData\\SetLocationActive",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Archive (deactivate) or reactivate locations (stores), e.g. \"archive location 5678\". Archiving removes the location from all its clusters, so it can no longer be planned; reactivating does not add it back to clusters.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "location_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "description": "false = archive, true = reactivate."
+                    }
+                },
+                "required": [
+                    "location_ids",
+                    "active"
+                ]
+            }
+        },
+        {
+            "name": "set_location_clusters",
+            "class": "MasterData\\SetLocationClusters",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Add locations (stores) to or remove them from a location cluster, e.g. \"add locations 501 and 502 to cluster Jumbo North\". Projects linked to the cluster can plan the added locations; removed ones can no longer be planned there.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "cluster": {
+                        "type": "string",
+                        "description": "Location cluster, by name or id."
+                    },
+                    "add_location_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Locations to add."
+                    },
+                    "remove_location_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Locations to remove."
+                    }
+                },
+                "required": [
+                    "cluster"
+                ]
+            }
+        },
+        {
+            "name": "set_location_meta",
+            "class": "MasterData\\SetLocationMeta",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Set a location meta field (custom field on the location's Extra tab) for one or more locations, e.g. \"set Covered to Yes for locations 5678 and 5679\", \"clear the field Store manager of location 5678\" (empty value). field is the meta field's label or id; text, number and select fields only.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "location_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Locations (max 200)."
+                    },
+                    "field": {
+                        "type": "string",
+                        "description": "Meta field label or id."
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "New value; empty text clears it."
+                    }
+                },
+                "required": [
+                    "location_ids",
+                    "field",
+                    "value"
+                ]
+            }
+        },
+        {
+            "name": "set_user_active",
+            "class": "MasterData\\SetUserActive",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management",
+                "user-card-edit-general"
+            ],
+            "description": "Deactivate (archive) or reactivate users, e.g. \"deactivate user 1234\", \"reactivate jan@example.com\". Deactivating unassigns their open calls and invites; optionally also removes them from their teams.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "description": "false = deactivate, true = reactivate."
+                    },
+                    "remove_from_teams": {
+                        "type": "boolean",
+                        "description": "Deactivating: also remove them from all their user teams."
+                    }
+                },
+                "required": [
+                    "user_ids",
+                    "active"
+                ]
+            }
+        },
+        {
+            "name": "set_user_tags",
+            "class": "MasterData\\SetUserTags",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Switch user tags on or off for users, e.g. \"give users 101 and 102 the tag Forklift license\", \"remove tag Promoter from user 101\". Tags are matched by name (or id) among the user tags of Master data > User tags.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users (max 200)."
+                    },
+                    "add_tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Tags to switch on, by name or id."
+                    },
+                    "remove_tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Tags to switch off, by name or id."
+                    }
+                },
+                "required": [
+                    "user_ids"
+                ]
+            }
+        },
+        {
+            "name": "set_user_teams",
+            "class": "MasterData\\SetUserTeams",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Add users to or remove users from a user team, e.g. \"add users 101 and 102 to team North\", \"remove user 101 from team South\". Projects linked to the team see the change in the app after the next sync.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "team": {
+                        "type": "string",
+                        "description": "User team, by name or id."
+                    },
+                    "add_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users to add."
+                    },
+                    "remove_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users to remove."
+                    }
+                },
+                "required": [
+                    "team"
+                ]
+            }
+        },
+        {
+            "name": "update_location",
+            "class": "MasterData\\UpdateLocation",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Change general fields of a location (store), as on its General tab: name, region, external id, shop class, contact name/role/phone/e-mail, chain, street, number, postal code, city, country, latitude, longitude. An address change looks up the GPS position again. E.g. \"location 5678 moved to Kerkstraat 12, 1012 AB Amsterdam\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "location_id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "region": {
+                        "type": "string"
+                    },
+                    "external_id": {
+                        "type": "string"
+                    },
+                    "shop_class": {
+                        "type": "string"
+                    },
+                    "contact_name": {
+                        "type": "string"
+                    },
+                    "contact_role": {
+                        "type": "string"
+                    },
+                    "contact_phone": {
+                        "type": "string"
+                    },
+                    "contact_email": {
+                        "type": "string"
+                    },
+                    "chain": {
+                        "type": "string",
+                        "description": "Chain (location group), by name or id."
+                    },
+                    "street_name": {
+                        "type": "string"
+                    },
+                    "street_number": {
+                        "type": "string"
+                    },
+                    "street_number_extension": {
+                        "type": "string"
+                    },
+                    "postal_code": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string",
+                        "description": "Country, by name, code or id."
+                    },
+                    "latitude": {
+                        "type": "string"
+                    },
+                    "longitude": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "location_id"
+                ]
+            }
+        },
+        {
+            "name": "update_user",
+            "class": "MasterData\\UpdateUser",
+            "area": "master_data",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Change general fields of a user (as on the user card): name parts, e-mail, phone, address, city, postal code, country, language, role, title, gender, external id, timezone, business type, territory, date of birth or employment. E.g. \"change the phone of user 1234 to +31 6 1234 5678\", \"make user 1234 a Planning Collector\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "integer"
+                    },
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "last_name_preposition": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "gender": {
+                        "type": "string"
+                    },
+                    "external_id": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "business_type": {
+                        "type": "string"
+                    },
+                    "territory": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "postal_code": {
+                        "type": "string"
+                    },
+                    "country": {
+                        "type": "string",
+                        "description": "Country, by name, code or id."
+                    },
+                    "language": {
+                        "type": "string",
+                        "description": "Language, by name, short label or id."
+                    },
+                    "role": {
+                        "type": "string",
+                        "description": "User role, by name or id."
+                    },
+                    "date_of_birth": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD; empty to clear."
+                    },
+                    "date_of_employment": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD; empty to clear."
+                    }
+                },
+                "required": [
+                    "user_id"
+                ]
+            }
+        },
+        {
+            "name": "assign_calls",
+            "class": "Planning\\AssignCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Assign calls (planning items) to a field user, e.g. \"assign these calls to Ann\". The user must be active and in a team of each call's project. Calls in progress or carried out are skipped. E-mails follow the project settings.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "The field user to assign (search_entities type user)."
+                    }
+                },
+                "required": [
+                    "call_ids",
+                    "user_id"
+                ]
+            }
+        },
+        {
+            "name": "auto_invite",
+            "class": "Planning\\AutoInvite",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Find invitees for open (unassigned) calls and add them as pending invitees, like the planning board's \"Find invitees\": per call the nearest active users within max_radius (km or miles as the server is set), at most max_workers. source: project_teams (users in the project's teams, default), my_teams (teams you manage on the project) or default_workers (the location's default workers). only_available keeps users who marked themselves available. Nothing is sent; use send_invites afterwards.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 50)."
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "project_teams",
+                            "my_teams",
+                            "default_workers"
+                        ]
+                    },
+                    "max_radius": {
+                        "type": "integer",
+                        "description": "Maximum distance from the location, default 50."
+                    },
+                    "max_workers": {
+                        "type": "integer",
+                        "description": "Maximum invitees per call, default 10."
+                    },
+                    "only_available": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "copy_calls",
+            "class": "Planning\\CopyCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Copy calls (planning items) to other weeks, on the same weekday, e.g. \"copy this week's calls of project X to the next 3 weeks\". target_weeks are any dates in the weeks to copy to. Keeps the user unless without_user; copies that would overlap the user's other calls are skipped. Only calls with a planned date can be copied.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids to copy."
+                    },
+                    "target_weeks": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "A date (YYYY-MM-DD) in each week to copy to (max 12)."
+                    },
+                    "without_user": {
+                        "type": "boolean",
+                        "description": "Copy as open calls, without the user."
+                    }
+                },
+                "required": [
+                    "call_ids",
+                    "target_weeks"
+                ]
+            }
+        },
+        {
+            "name": "create_calls",
+            "class": "Planning\\CreateCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Create calls (planning items) in a project, one per location, e.g. \"plan a visit at store X for Ann on Monday 9:00 for 1 hour\", \"create open calls for these 10 stores in project Y between 1 and 15 June\". A planned date and start time need a user and a single location. Locations must be in the project's clusters.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "location_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "One call per location (max 50)."
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "description": "Field user to assign (in a team of the project)."
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Planned date YYYY-MM-DD (needs user_id and one location)."
+                    },
+                    "start_time": {
+                        "type": "string",
+                        "description": "HH:MM (needs date)."
+                    },
+                    "duration": {
+                        "type": "string",
+                        "description": "Visit duration HH:MM (needed with start_time)."
+                    },
+                    "earliest_date": {
+                        "type": "string",
+                        "description": "Window start YYYY-MM-DD."
+                    },
+                    "latest_date": {
+                        "type": "string",
+                        "description": "Window end YYYY-MM-DD."
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Planning tag names."
+                    },
+                    "invite_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users to add as invitees (not sent yet; use send_invites)."
+                    },
+                    "note_for_call": {
+                        "type": "string",
+                        "description": "Note shown in the app (max 120 characters)."
+                    },
+                    "internal_note": {
+                        "type": "string",
+                        "description": "Note for the backoffice."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "location_ids"
+                ]
+            }
+        },
+        {
+            "name": "delete_calls",
+            "class": "Planning\\DeleteCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning",
+                "backoffice-planning-board-delete-call"
+            ],
+            "description": "Delete calls (planning items) with a cancellation reason, e.g. \"delete these calls, reason Client request\". Calls that have a visit or are in progress or carried out are not deleted. reason is one of the cancellation labels.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Cancellation label, e.g. \"Client request\". Leave out to see the labels."
+                    }
+                },
+                "required": [
+                    "call_ids",
+                    "reason"
+                ]
+            }
+        },
+        {
+            "name": "move_calls",
+            "class": "Planning\\MoveCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Move calls (planning items) to another planned date and/or start time, e.g. \"move these calls to Monday\", \"move Ann's calls of today one day later\", \"start them at 10:00\", \"30 minutes earlier\". Give date (YYYY-MM-DD) or shift_days (+/-), and/or time (HH:MM) or shift_minutes (+/-). Only assigned calls get a date or time.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "New planned date, YYYY-MM-DD."
+                    },
+                    "shift_days": {
+                        "type": "integer",
+                        "description": "Days later (positive) or earlier (negative)."
+                    },
+                    "time": {
+                        "type": "string",
+                        "description": "New start time, HH:MM."
+                    },
+                    "shift_minutes": {
+                        "type": "integer",
+                        "description": "Minutes later (positive) or earlier (negative)."
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "send_invites",
+            "class": "Planning\\SendInvites",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Invite field users to open (unassigned) calls and send the invites, e.g. \"invite Ann and Bob to these calls\", \"send the pending invites of project X\", \"invite the declined users again\". add_user_ids are added as invitees first (they must be in a team of the project); then all pending invitees of the calls are sent.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "add_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users to add as invitees first."
+                    },
+                    "resend_declined": {
+                        "type": "boolean",
+                        "description": "Also invite again the users who declined."
+                    },
+                    "require_decline_reason": {
+                        "type": "boolean",
+                        "description": "Users must give a reason when they decline."
+                    },
+                    "language": {
+                        "type": "string",
+                        "description": "Language of the invite e-mail, e.g. EN, NL; default the user's own."
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "set_call_tags",
+            "class": "Planning\\SetCallTags",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Add or remove planning tags on calls (planning items), e.g. \"tag these calls Urgent\", \"remove tag Promo from calls 12 and 13\". Tags are matched by name among the tags of each call's project and the global tags.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "add_tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Tag names to add."
+                    },
+                    "remove_tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Tag names to remove."
+                    },
+                    "remove_all": {
+                        "type": "boolean",
+                        "description": "Remove every tag first."
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "unassign_calls",
+            "class": "Planning\\UnassignCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Unassign calls (planning items): removes the field user and the planned date and time, e.g. \"unassign Ann's calls of next week\". Optionally also removes the invitees. Calls in progress or carried out are skipped.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "remove_invitees": {
+                        "type": "boolean",
+                        "description": "Also remove the invitees of the calls."
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "update_calls",
+            "class": "Planning\\UpdateCalls",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Change other fields of calls (planning items): earliest/latest date (a date YYYY-MM-DD or shift days +/-), the external note for the field user (max 120 characters), the internal note, or make them paid calls with a rate (or remove the paid call). E.g. \"set the latest date of these calls to 2026-12-20\", \"add the note Bring the new display to calls 12 and 13\". For date, time and assignee use move_calls, assign_calls and unassign_calls.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "earliest_date": {
+                        "type": "string",
+                        "description": "New earliest date, YYYY-MM-DD."
+                    },
+                    "shift_earliest_days": {
+                        "type": "integer",
+                        "description": "Shift the earliest date by days (+/-)."
+                    },
+                    "latest_date": {
+                        "type": "string",
+                        "description": "New latest date, YYYY-MM-DD."
+                    },
+                    "shift_latest_days": {
+                        "type": "integer",
+                        "description": "Shift the latest date by days (+/-)."
+                    },
+                    "external_note": {
+                        "type": "string",
+                        "description": "Note for the field user (max 120 characters); empty text clears it."
+                    },
+                    "internal_note": {
+                        "type": "string",
+                        "description": "Internal note; empty text clears it."
+                    },
+                    "paid_call_rate": {
+                        "type": "number",
+                        "description": "Make them paid calls with this rate."
+                    },
+                    "remove_paid_call": {
+                        "type": "boolean",
+                        "description": "Make them unpaid calls."
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "withdraw_invites",
+            "class": "Planning\\WithdrawInvites",
+            "area": "planning",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-planning"
+            ],
+            "description": "Withdraw (cancel) invites of field users for calls, e.g. \"cancel Ann's invites for these calls\", \"withdraw all invites of call 12\". mode decline (default) marks the invites declined with a reason and keeps them visible; mode delete removes the invitees (only on calls that are not accepted yet). Without user_ids every invitee of the calls is withdrawn. The field user gets no message.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "call_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Planning item ids (max 200)."
+                    },
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Only the invites of these users; leave out for all."
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "decline",
+                            "delete"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Reason stored with a declined invite."
+                    }
+                },
+                "required": [
+                    "call_ids"
+                ]
+            }
+        },
+        {
+            "name": "add_question",
+            "class": "Project\\AddQuestion",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-surveys"
+            ],
+            "description": "Add a question to a question form (a \"normal\" activity) of a project, in its draft (concept version); publish it afterwards with publish_flow_version. type: yes_no, number, text, single_choice, multiple_choice, photo; choice questions need 2-20 options. after_question_id places it after that question (0 = first); default at the end. E.g. \"add a yes/no question Is the display placed? to the OSA form of project X\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "activity_id": {
+                        "type": "integer",
+                        "description": "The form (checklist_items id)."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "The question text (English)."
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "yes_no",
+                            "number",
+                            "text",
+                            "single_choice",
+                            "multiple_choice",
+                            "photo"
+                        ]
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Answer options for choice questions."
+                    },
+                    "required": {
+                        "type": "boolean",
+                        "description": "Default true."
+                    },
+                    "after_question_id": {
+                        "type": "integer",
+                        "description": "Place after this question; 0 = first."
+                    },
+                    "tab_id": {
+                        "type": "integer",
+                        "description": "Tab of the form; default the first tab."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "activity_id",
+                    "label",
+                    "type"
+                ]
+            }
+        },
+        {
+            "name": "create_campaign",
+            "class": "Project\\CreateCampaign",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-create-campaign"
+            ],
+            "description": "Create a new campaign for a client, e.g. \"create campaign Summer 2027 for client Jumbo\". You become its campaign manager. Projects are added to it with create_project.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the new campaign."
+                    },
+                    "client": {
+                        "type": "string",
+                        "description": "Client, by name or id."
+                    }
+                },
+                "required": [
+                    "name",
+                    "client"
+                ]
+            }
+        },
+        {
+            "name": "create_project",
+            "class": "Project\\CreateProject",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-create-checklist"
+            ],
+            "description": "Create a new project in a campaign, empty or as a copy (duplicate) of an existing project of this server, e.g. \"create project Store audit Q1 in campaign 917\", \"duplicate project 1577 as Store audit Q2\". A copy takes the activities, flows and settings of the template; its locations, users, units, auto scheduling and payroll only when asked. You become project manager.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "campaign_id": {
+                        "type": "integer",
+                        "description": "Campaign (projects table) to create it in."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the new project."
+                    },
+                    "template_project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) to copy; leave out for an empty project."
+                    },
+                    "visible_for": {
+                        "type": "string",
+                        "enum": [
+                            "EVERYONE",
+                            "PM_ONLY"
+                        ],
+                        "description": "Empty project: who sees it; default EVERYONE."
+                    },
+                    "category": {
+                        "type": "string",
+                        "description": "Empty project: category, by name or id (e.g. Merchandising, Retail Audit)."
+                    },
+                    "ole": {
+                        "type": "boolean",
+                        "description": "Empty project: an OLE project; default false."
+                    },
+                    "manager_team_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "User teams whose users become project managers, by name or id."
+                    },
+                    "copy_locations": {
+                        "type": "boolean",
+                        "description": "Copy: also the location clusters."
+                    },
+                    "copy_users": {
+                        "type": "boolean",
+                        "description": "Copy: also the user teams."
+                    },
+                    "copy_units": {
+                        "type": "boolean",
+                        "description": "Copy: also the units."
+                    },
+                    "copy_auto_scheduling": {
+                        "type": "boolean",
+                        "description": "Copy: also the auto scheduling."
+                    },
+                    "copy_payroll": {
+                        "type": "boolean",
+                        "description": "Copy: also the payroll (variable pay) setup."
+                    }
+                },
+                "required": [
+                    "campaign_id",
+                    "name"
+                ]
+            }
+        },
+        {
+            "name": "publish_flow_version",
+            "class": "Project\\PublishFlowVersion",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management"
+            ],
+            "description": "Publish the flow or question form (concept version) of one or more activities of a project, so field users get the changes after their next sync, e.g. \"publish the OSA flow of project X\", \"publish the form after the question changes\". The concept version becomes active and a new concept version starts.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "activity_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Activity (checklist_items) ids of that project."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "activity_ids"
+                ]
+            }
+        },
+        {
+            "name": "remove_question",
+            "class": "Project\\RemoveQuestion",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-surveys"
+            ],
+            "description": "Remove questions from a question form's draft (concept version); published versions and given answers stay. Publish afterwards with publish_flow_version. E.g. \"remove question 812 from the OSA form of project X\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "activity_id": {
+                        "type": "integer",
+                        "description": "The form (checklist_items id)."
+                    },
+                    "question_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "activity_id",
+                    "question_ids"
+                ]
+            }
+        },
+        {
+            "name": "save_gallery_tag",
+            "class": "Project\\SaveGalleryTag",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-gallery"
+            ],
+            "description": "Add a photo gallery tag to a project (project_id + label, optional color like #ff0000), rename or recolour one (tag + new label/color), or remove it (tag + remove true; it disappears from every photo). E.g. \"add the gallery tag Good display to project 1625\", \"remove tag Blurry from project 1625\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "tag": {
+                        "type": "string",
+                        "description": "Existing tag by label or id (to change or remove)."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Label of a new tag, or the new label."
+                    },
+                    "color": {
+                        "type": "string",
+                        "description": "Hex colour, e.g. #ff9900."
+                    },
+                    "remove": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            }
+        },
+        {
+            "name": "set_activity_order",
+            "class": "Project\\SetActivityOrder",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-surveys"
+            ],
+            "description": "Change the order of activities (forms/flows) of a project, e.g. \"put the briefing first\", \"order the activities of project X: OSA, Promotion, Photos\". Give activity_ids in the wanted order; other activities on the same level follow in their current order. Sub-activities are ordered within their parent (give only siblings).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "activity_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Activity (checklist_items) ids in the new order."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "activity_ids"
+                ]
+            }
+        },
+        {
+            "name": "set_activity_status",
+            "class": "Project\\SetActivityStatus",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-surveys"
+            ],
+            "description": "Switch activities (forms/flows of a project) on or off, and/or make them required or optional, e.g. \"turn off the OSA activity of project X\", \"make the briefing required\". Sub-activities follow their parent. Not while the project's activities are locked.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "activity_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Activity (checklist_items) ids of that project."
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "description": "true = on, false = off; leave out to keep."
+                    },
+                    "required": {
+                        "type": "boolean",
+                        "description": "true = required, false = optional; leave out to keep."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "activity_ids"
+                ]
+            }
+        },
+        {
+            "name": "set_photo_tags",
+            "class": "Project\\SetPhotoTags",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-gallery"
+            ],
+            "description": "Put gallery tags on photos or take them off, e.g. \"tag photos 88120 and 88121 with Good display\", \"remove tag Blurry from photo 88120\". A photo is its answer id (responses.id); tags are the project's gallery tags, by label.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "photo_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Photo answer ids (responses.id, max 200)."
+                    },
+                    "add_tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Gallery tags to put on, by label or id."
+                    },
+                    "remove_tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Gallery tags to take off, by label or id."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "photo_ids"
+                ]
+            }
+        },
+        {
+            "name": "set_project_lists",
+            "class": "Project\\SetProjectLists",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management"
+            ],
+            "description": "Link or unlink user teams (who can work on the project) and location clusters (where it is done) of a project, e.g. \"add team North and cluster Jumbo stores to project X\", \"remove team South from project X\". Give teams and clusters by name or id (get_project_setup shows the linked ones).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "add_team_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "User teams to link, by name or id."
+                    },
+                    "remove_team_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "User teams to unlink, by name or id."
+                    },
+                    "add_cluster_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Location clusters to link, by name or id."
+                    },
+                    "remove_cluster_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Location clusters to unlink, by name or id."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            }
+        },
+        {
+            "name": "set_project_managers",
+            "class": "Project\\SetProjectManagers",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-settings",
+                "project-settings-edit"
+            ],
+            "description": "Add or remove managers of a project, e.g. \"make Ann (user 1234) manager of project 1577\", \"remove user 99 as manager of project X\". New managers must be active users of the campaign's client or have campaign management rights, as on the Project managers page.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "add_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users to make manager."
+                    },
+                    "remove_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Managers to remove."
+                    }
+                },
+                "required": [
+                    "project_id"
+                ]
+            }
+        },
+        {
+            "name": "set_project_setting",
+            "class": "Project\\SetProjectSetting",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-settings",
+                "project-settings-edit"
+            ],
+            "description": "Change one setting of a project, as on its settings page: name, dates, Quality Control on/off, app settings (check-in, unplanned calls, reschedule), payroll, planning and invite settings, e-mails, archive (is_deleted). setting is the setting id or its label (get_project_setup shows them); value: on/off for switches, a number, a date YYYY-MM-DD, text, or an option label for lists.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "setting": {
+                        "type": "string",
+                        "description": "Setting id (e.g. allow_reschedule) or its label."
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "New value: on/off, a number, YYYY-MM-DD, text or an option label."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "setting",
+                    "value"
+                ]
+            }
+        },
+        {
+            "name": "update_question",
+            "class": "Project\\UpdateQuestion",
+            "area": "project_setup",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-campaign-management",
+                "backoffice-campaign-management-project-surveys"
+            ],
+            "description": "Change a question of a question form in its draft (concept version): the English text (label), required or optional, the answer options of a single or multiple choice question, or move it (after_question_id, 0 = first). Publish afterwards with publish_flow_version. E.g. \"make question 812 optional\", \"rename question 812 to Is the shelf complete?\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer",
+                        "description": "Project (checklist) id."
+                    },
+                    "activity_id": {
+                        "type": "integer",
+                        "description": "The form (checklist_items id)."
+                    },
+                    "question_id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "New English text."
+                    },
+                    "required": {
+                        "type": "boolean"
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "New answer options (choice questions, 2-20)."
+                    },
+                    "after_question_id": {
+                        "type": "integer",
+                        "description": "Move after this question; 0 = first."
+                    }
+                },
+                "required": [
+                    "project_id",
+                    "activity_id",
+                    "question_id"
+                ]
+            }
+        },
+        {
+            "name": "save_email_template",
+            "class": "Settings\\SaveEmailTemplate",
+            "area": "settings",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-master-data-management"
+            ],
+            "description": "Change the subject and/or HTML text of an e-mail template language version (content_id), or add a language version of a template (template + language code + subject; the text starts from the English version unless given). Keep the placeholders such as [RECIPIENT'S NAME], [LOCATION NAME], [PlanningID|Date|Time]. E.g. \"change the subject of e-mail template content 12 to Your visit next week\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "content_id": {
+                        "type": "integer",
+                        "description": "Existing language version (email_template_contents id)."
+                    },
+                    "template": {
+                        "type": "string",
+                        "description": "Template by name or id (for a new language version)."
+                    },
+                    "language": {
+                        "type": "string",
+                        "description": "Language code, e.g. NL (for a new language version)."
+                    },
+                    "subject": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string",
+                        "description": "The full HTML text."
+                    }
+                }
+            }
+        },
+        {
+            "name": "save_lookup_value",
+            "class": "Settings\\SaveLookupValue",
+            "area": "settings",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [],
+            "description": "Add, rename, switch on/off or remove a value of a simple reference list: cancellation_label, project_category, chain, pay_option, vat, planning_tag. Give list, then label for a new value, or value (existing label or id) with a new label, active true/false, rate (vat) or color (planning_tag); remove true only for an unused project_category. E.g. \"add cancellation label Store closed\", \"switch off the chain Jumbo\", \"add VAT rate 9% low with rate 9\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "list": {
+                        "type": "string",
+                        "enum": [
+                            "cancellation_label",
+                            "project_category",
+                            "chain",
+                            "pay_option",
+                            "vat",
+                            "planning_tag"
+                        ]
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "Existing value by label or id (to change it)."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Label of a new value, or the new label."
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "rate": {
+                        "type": "integer",
+                        "description": "VAT percentage, whole number (list vat)."
+                    },
+                    "color": {
+                        "type": "string",
+                        "description": "Hex colour (list planning_tag)."
+                    },
+                    "remove": {
+                        "type": "boolean",
+                        "description": "Remove an unused project_category."
+                    }
+                },
+                "required": [
+                    "list"
+                ]
+            }
+        }
+    ],
+    "summary": {
+        "tools": 51,
+        "tools_in_door_read": 21,
+        "tools_in_door_write": 6,
+        "tools_in_brain": 24,
+        "actions": 42,
+        "incomplete": [
+            "find_code_changes"
+        ]
+    }
+}

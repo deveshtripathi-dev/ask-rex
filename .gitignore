@@ -1,0 +1,6 @@
+/vendor/
+/config.php
+/tests/golden/runs/*.json
+!/tests/golden/runs/.gitkeep
+.env
+*.log

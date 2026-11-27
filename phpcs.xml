@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<ruleset name="ask-rex">
+    <description>PSR-12 for the Ask REX service.</description>
+    <file>src</file>
+    <file>tests</file>
+    <arg name="extensions" value="php"/>
+    <rule ref="PSR12"/>
+</ruleset>

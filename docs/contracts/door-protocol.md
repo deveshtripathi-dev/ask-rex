@@ -1,0 +1,120 @@
+# Contract: door protocol
+
+The door is an MCP endpoint inside REX. The brain uses it to list and call the tools of one REX server, as one user. It is a
+small subset of MCP (Model Context Protocol): JSON-RPC 2.0 over HTTPS POST, no streaming, no server-sent events.
+
+## Endpoints
+
+| Door | URL | Tool set |
+| --- | --- | --- |
+| Backoffice | `https://<rex-backoffice-host>/mcp` | Backoffice tools (`ctx` = `backoffice`) |
+| App | `https://<rex-app-api-host>/apiv2/mcp` | Field app tools (`ctx` = `app`) |
+
+Both accept only `POST` with `Content-Type: application/json`.
+
+## Authentication (every request)
+
+| Header | Value | Purpose |
+| --- | --- | --- |
+| `Authorization` | `Bearer <user token>` | Which user (see `user-token.md`) |
+| `X-AskRex-Server` | Server id | Must equal the door's own server id |
+| `X-AskRex-Timestamp` | Unix seconds | Replay window: refused when more than 60 seconds off |
+| `X-AskRex-Signature` | hex HMAC-SHA256 of `timestamp + "\n" + body` with the server secret | Only the registered brain can call the door |
+
+So a call needs both the brain's server secret (proves "this is our brain") and a valid user token signed by REX itself
+(proves "this user, now"). Neither alone is enough.
+
+The server secret is shared between this REX server (`ai.service.secret`) and the brain's server registry. The user token
+key (`ai.service.token_key`) is never shared.
+
+## Methods
+
+### `initialize`
+
+Request:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "method": "initialize",
+  "params": { "protocolVersion": "2025-06-18", "clientInfo": { "name": "ask-rex", "version": "1.0" } } }
+```
+
+Response:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "result": {
+    "protocolVersion": "2025-06-18",
+    "serverInfo": { "name": "rex-door", "version": "<REX release>" },
+    "capabilities": { "tools": {} },
+    "rex": { "serverId": "client-acme-prod", "ctx": "backoffice", "locale": "en" } } }
+```
+
+### `tools/list`
+
+Returns the tools this user may use on this server right now (rights, server switches such as test-data tools only on
+allowlisted test servers, phase 1 read-only).
+
+```json
+{ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
+```
+
+```json
+{ "jsonrpc": "2.0", "id": 2, "result": { "tools": [
+    { "name": "get_visits",
+      "description": "Visits (calls carried out) with project, location, user, date, QC status...",
+      "inputSchema": { "type": "object", "properties": { "...": {} } },
+      "annotations": { "readOnlyHint": true, "kind": "read" } } ] } }
+```
+
+`annotations.kind` is `read`, `write` (phase 4: proposes a change that needs Confirm) or `qa` (test servers only). The
+full list per REX release is in `tool-catalog.json`, generated from REX's own tool and action registries.
+
+### `tools/call`
+
+```json
+{ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+  "params": { "name": "run_sql", "arguments": { "sql": "SELECT ...", "title": "Visits per week" } } }
+```
+
+Success:
+
+```json
+{ "jsonrpc": "2.0", "id": 3, "result": {
+    "content": [ { "type": "text", "text": "<the tool's result as JSON text>" } ],
+    "structuredContent": { "title": "...", "columns": ["..."], "rows": [["..."]], "truncated": false },
+    "isError": false } }
+```
+
+A tool that refuses (wrong input, out of scope) answers with `isError: true` and the reason in `content[0].text`, so the
+model can correct itself; that is not a JSON-RPC error.
+
+## Errors (JSON-RPC `error`)
+
+| Code | Meaning |
+| --- | --- |
+| `-32700` | Body is not valid JSON |
+| `-32600` | Not a valid JSON-RPC request |
+| `-32601` | Unknown method |
+| `-32602` | Unknown tool or invalid arguments |
+| `-32001` | Not authorised (signature, server id, user token or rights); no detail given |
+| `-32002` | Tool not allowed for this user or on this server |
+| `-32003` | Rate limit reached |
+| `-32004` | Door switched off on this server |
+| `-32603` | Internal error (logged on the REX side with a reference id, returned in `error.data.ref`) |
+
+## Limits
+
+- Request body: at most 256 KB. Response: at most 2 MB; larger results are cut and marked `truncated`.
+- Tables: at most 500 rows (as `ReadonlyDb::MAX_ROWS`); SQL runs with a 15-second timeout on the read-only connection.
+- Per user: at most 60 tool calls per minute; per server: at most 600 per minute.
+- One tool call must answer within 30 seconds, or the door returns `-32603` and stops the query.
+
+## Logging (door side)
+
+Every call is logged on the REX server: time, server id, user id, `ctx`, method, tool name, duration, result size, error
+code, and the brain request id from the optional header `X-AskRex-Request`. Arguments are logged without values longer than
+200 characters; no results are logged.
+
+## Versioning
+
+The door reports its REX release in `serverInfo.version`. Tools are added in a backwards-compatible way; a removed or
+changed tool gets a new name. The brain reads `tools/list` per question, so it always uses what the server offers.
