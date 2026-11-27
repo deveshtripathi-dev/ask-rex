@@ -4,10 +4,12 @@
     "type": "project",
     "license": "proprietary",
     "require": {
-        "php": ">=8.1",
+        "php": ">=7.4",
         "ext-curl": "*",
         "ext-json": "*",
-        "ext-pdo": "*"
+        "ext-pdo": "*",
+        "illuminate/database": "^8.83",
+        "robmorgan/phinx": "^0.12"
     },
     "require-dev": {
         "phpstan/phpstan": "^1.10",
@@ -25,9 +27,13 @@
     },
     "scripts": {
         "lint": "phpcs",
-        "analyze": "phpstan analyse"
+        "analyze": "phpstan analyse",
+        "migrate": "phinx migrate -c phinx.php"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "platform": {
+            "php": "7.4.29"
+        }
     }
 }

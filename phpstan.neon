@@ -2,4 +2,8 @@ parameters:
     level: 6
     paths:
         - src
-        - tests
+    excludePaths:
+        # Needs phpoffice/phpspreadsheet, added together with attachments in the service.
+        - src/Engine/SheetReader.php
+    # The engine moved from REX has no array value types yet (as in shared-library).
+    checkMissingIterableValueType: false

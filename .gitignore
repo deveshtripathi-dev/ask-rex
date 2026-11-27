@@ -4,3 +4,4 @@
 !/tests/golden/runs/.gitkeep
 .env
 *.log
+/storage/

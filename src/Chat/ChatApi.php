@@ -1,0 +1,188 @@
+<?php
+
+namespace AskRex\Chat;
+
+use AskRex\Engine\AgentLoop;
+use AskRex\Engine\AssistantException;
+use AskRex\Engine\ConversationStore;
+use AskRex\Engine\Models;
+use AskRex\Engine\Pricing;
+use AskRex\Engine\StopSignal;
+use AskRex\Mcp\DoorClient;
+use AskRex\Mcp\DoorException;
+use AskRex\Mcp\DoorToolSet;
+use AskRex\Registry\ServerRegistry;
+use AskRex\Support\Config;
+use AskRex\Support\Log;
+
+/**
+ * The brain's API for REX servers (phase 1). Every request is a signed POST from a registered REX server
+ * (X-AskRex-Server / -Timestamp / -Signature, docs/contracts/server-registry.md) with a JSON body that names the user;
+ * questions also carry the user token, which is only forwarded to that server's door.
+ *
+ * Routes: /v1/chat, /v1/chat/stop, /v1/conversations, /v1/conversation, /v1/conversation/rename,
+ * /v1/conversation/delete, /v1/conversation/restore.
+ */
+class ChatApi
+{
+    private const WINDOW = 60;
+    private const MAX_QUESTION = 4000;
+
+    private Config $config;
+    private ServerRegistry $registry;
+
+    public function __construct(Config $config, ServerRegistry $registry)
+    {
+        $this->config = $config;
+        $this->registry = $registry;
+    }
+
+    /**
+     * Handles one request.
+     *
+     * @param array<string, string> $headers lower-case header name => value
+     * @return array{0: int, 1: array<string, mixed>} HTTP status and JSON body
+     */
+    public function handle(string $method, string $path, string $body, array $headers): array
+    {
+        if ($method !== 'POST') {
+            return [405, ['error' => 'Use POST.']];
+        }
+        $server = $this->authenticate($body, $headers);
+        if ($server === null) {
+            return [401, ['error' => 'Not authorised.']];
+        }
+        $data = json_decode($body, true);
+        $userId = (int) ($data['user_id'] ?? 0);
+        if (!is_array($data) || $userId <= 0) {
+            return [400, ['error' => 'Invalid request.']];
+        }
+        $store = new ConversationStore((string) $server['id'], new Pricing($this->config));
+        $source = ($data['ctx'] ?? 'backoffice') === 'app' ? 'app' : 'backoffice';
+        switch ($path) {
+            case '/v1/chat':
+                return $this->chat($server, $store, $userId, $source, $data, (string) ($headers['authorization'] ?? ''));
+            case '/v1/chat/stop':
+                StopSignal::request((string) $server['id'], $userId, (string) ($data['request_id'] ?? ''));
+                return [200, ['stopped' => true]];
+            case '/v1/conversations':
+                return [200, ['conversations' => $store->listForUser($userId, 50, $source)]];
+            case '/v1/conversation':
+                $id = (int) ($data['conversation_id'] ?? 0);
+                return $store->belongsTo($id, $userId) ? [200, ['messages' => $store->displayMessages($id)]] : [404, ['error' => 'Conversation not found.']];
+            case '/v1/conversation/rename':
+                return $store->rename((int) ($data['conversation_id'] ?? 0), $userId, trim((string) ($data['title'] ?? '')))
+                    ? [200, ['ok' => true]] : [404, ['error' => 'Conversation not found.']];
+            case '/v1/conversation/delete':
+            case '/v1/conversation/restore':
+                return $store->setDeleted((int) ($data['conversation_id'] ?? 0), $userId, $path === '/v1/conversation/delete')
+                    ? [200, ['ok' => true]] : [404, ['error' => 'Conversation not found.']];
+        }
+        return [404, ['error' => 'Unknown route.']];
+    }
+
+    /**
+     * One question: the door's instructions and tools for this user, then the agent loop.
+     *
+     * @param array<string, mixed> $server
+     * @param array<string, mixed> $data
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function chat(array $server, ConversationStore $store, int $userId, string $source, array $data, string $authorization): array
+    {
+        $question = trim((string) ($data['message'] ?? ''));
+        if ($question === '' || mb_strlen($question) > self::MAX_QUESTION) {
+            return [400, ['error' => 'Please enter a question (max ' . self::MAX_QUESTION . ' characters).']];
+        }
+        $token = stripos($authorization, 'Bearer ') === 0 ? substr($authorization, 7) : '';
+        $requestId = (string) ($data['request_id'] ?? '');
+        $conversationId = (int) ($data['conversation_id'] ?? 0);
+        try {
+            $this->checkLimits($store, $userId, $server);
+            if ($conversationId > 0 && !$store->belongsTo($conversationId, $userId, $source)) {
+                return [404, ['error' => 'Conversation not found.']];
+            }
+            $provider = (string) Models::provider($this->config);
+            if ($provider === '') {
+                throw new AssistantException('No AI model is configured on the Ask REX service.', 503);
+            }
+            if ($conversationId === 0 || $store->provider($conversationId) !== $provider) {
+                $conversationId = $store->create($userId, $question, ['mode' => (string) ($data['mode'] ?? 'assistant')], $provider, $source);
+            }
+            $doorUrl = $source === 'app' ? (string) $server['app_door_url'] : (string) $server['backoffice_door_url'];
+            $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)));
+            $system = (array) ($door->initialize()['rex']['systemBlocks'] ?? []);
+            $loop = new AgentLoop(
+                new RequestScope($userId),
+                Models::client($this->config, $provider),
+                new DoorToolSet($door),
+                $store,
+                $system,
+                (int) ($this->config->get('ai.max_tool_turns') ?: 8),
+                150
+            );
+            if (StopSignal::validId($requestId)) {
+                $serverId = (string) $server['id'];
+                $loop->stopWhen(function () use ($serverId, $userId, $requestId) {
+                    return StopSignal::requested($serverId, $userId, $requestId);
+                });
+            }
+            try {
+                $answer = $loop->run($conversationId, $question, (string) ($data['context'] ?? ''));
+            } finally {
+                if (StopSignal::validId($requestId)) {
+                    StopSignal::clear((string) $server['id'], $userId, $requestId);
+                }
+            }
+            return [200, ['conversation_id' => $conversationId, 'message' => $answer]];
+        } catch (AssistantException $e) {
+            return [$e->getCode() === 429 ? 429 : 502, ['error' => $e->getMessage(), 'conversation_id' => $conversationId ?: null]];
+        } catch (DoorException $e) {
+            Log::write('ask-rex-errors.txt', '[' . gmdate('Y-m-d H:i:s') . "] door {$server['id']}: " . $e->getMessage());
+            return [502, ['error' => 'Ask REX could not reach this REX server\'s data right now. Please try again later.']];
+        }
+    }
+
+    /**
+     * The same limits as in REX: questions per hour and tokens per day per user, and the client's monthly budget.
+     *
+     * @param array<string, mixed> $server
+     */
+    private function checkLimits(ConversationStore $store, int $userId, array $server): void
+    {
+        $perHour = (int) ($this->config->get('ai.max_messages_per_hour') ?: 30);
+        if ($store->questionsLastHour($userId) >= $perHour) {
+            throw new AssistantException("You have reached the limit of $perHour questions per hour. Please try again later.", 429);
+        }
+        $perDay = (int) ($this->config->get('ai.max_tokens_per_day') ?: 2000000);
+        if ($store->tokensToday($userId) >= $perDay) {
+            throw new AssistantException('You have reached the daily usage limit of the assistant. Please try again tomorrow.', 429);
+        }
+        $budget = $server['monthly_budget_usd'] ?? null;
+        if ($budget !== null && $store->costThisMonth() >= (float) $budget) {
+            throw new AssistantException('Ask REX has used this month\'s budget for this server. It is available again on the 1st.', 429);
+        }
+    }
+
+    /**
+     * The registered, active server that signed the request, or null.
+     *
+     * @param array<string, string> $headers
+     * @return array<string, mixed>|null
+     */
+    private function authenticate(string $body, array $headers): ?array
+    {
+        $serverId = (string) ($headers['x-askrex-server'] ?? '');
+        $timestamp = (string) ($headers['x-askrex-timestamp'] ?? '');
+        $signature = (string) ($headers['x-askrex-signature'] ?? '');
+        if ($serverId === '' || !ctype_digit($timestamp) || abs(time() - (int) $timestamp) > self::WINDOW) {
+            return null;
+        }
+        $server = $this->registry->active($serverId);
+        if ($server === null) {
+            return null;
+        }
+        $expected = hash_hmac('sha256', $timestamp . "\n" . $body, (string) $server['secret']);
+        return hash_equals($expected, $signature) ? $server : null;
+    }
+}

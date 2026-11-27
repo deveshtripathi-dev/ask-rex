@@ -1,0 +1,97 @@
+<?php
+
+namespace AskRex\Mcp;
+
+/**
+ * Calls the door of one REX server as one user (docs/contracts/door-protocol.md): JSON-RPC 2.0 over HTTPS POST, signed
+ * with the server secret, with the user token REX signed for this question.
+ */
+class DoorClient
+{
+    private const TIMEOUT = 35;
+
+    private string $url;
+    private string $serverId;
+    private string $secret;
+    private string $userToken;
+    private string $requestId;
+    private int $nextId = 1;
+
+    public function __construct(string $url, string $serverId, string $secret, string $userToken, string $requestId)
+    {
+        $this->url = $url;
+        $this->serverId = $serverId;
+        $this->secret = $secret;
+        $this->userToken = $userToken;
+        $this->requestId = $requestId;
+    }
+
+    /**
+     * initialize: the door's instructions (REX's system prompt for this user) and server info.
+     *
+     * @return array<string, mixed>
+     */
+    public function initialize(): array
+    {
+        return $this->call('initialize', ['protocolVersion' => '2025-06-18', 'clientInfo' => ['name' => 'ask-rex', 'version' => '1.0']]);
+    }
+
+    /** @return array<int, array<string, mixed>> the tools this user may use on this server */
+    public function listTools(): array
+    {
+        return (array) ($this->call('tools/list', [])['tools'] ?? []);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array<string, mixed> content, structuredContent, isError
+     */
+    public function callTool(string $name, array $arguments): array
+    {
+        return $this->call('tools/call', ['name' => $name, 'arguments' => (object) $arguments]);
+    }
+
+    /**
+     * One JSON-RPC call; throws DoorException for transport errors and JSON-RPC errors.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed> the result
+     */
+    private function call(string $method, array $params): array
+    {
+        $body = (string) json_encode(['jsonrpc' => '2.0', 'id' => $this->nextId++, 'method' => $method, 'params' => (object) $params]);
+        $timestamp = time();
+        $headers = [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $this->userToken,
+            'X-AskRex-Token: ' . $this->userToken,
+            'X-AskRex-Server: ' . $this->serverId,
+            'X-AskRex-Timestamp: ' . $timestamp,
+            'X-AskRex-Signature: ' . hash_hmac('sha256', $timestamp . "\n" . $body, $this->secret),
+            'X-AskRex-Request: ' . $this->requestId,
+        ];
+        $curl = curl_init($this->url);
+        curl_setopt_array($curl, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $body,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => self::TIMEOUT,
+        ]);
+        $response = curl_exec($curl);
+        $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $error = curl_error($curl);
+        curl_close($curl);
+        if ($response === false || $status !== 200) {
+            throw new DoorException("Door $method failed: " . ($error ?: "HTTP $status"));
+        }
+        $data = json_decode((string) $response, true);
+        if (!is_array($data)) {
+            throw new DoorException("Door $method returned no valid JSON.");
+        }
+        if (isset($data['error'])) {
+            throw new DoorException("Door $method: " . ($data['error']['message'] ?? 'error'), (int) ($data['error']['code'] ?? 0));
+        }
+        return (array) ($data['result'] ?? []);
+    }
+}

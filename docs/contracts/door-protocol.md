@@ -21,6 +21,9 @@ Both accept only `POST` with `Content-Type: application/json`.
 | `X-AskRex-Timestamp` | Unix seconds | Replay window: refused when more than 60 seconds off |
 | `X-AskRex-Signature` | hex HMAC-SHA256 of `timestamp + "\n" + body` with the server secret | Only the registered brain can call the door |
 
+Some PHP-FPM setups drop the `Authorization` header; the brain therefore also sends the same token as `X-AskRex-Token`,
+and the door accepts either.
+
 So a call needs both the brain's server secret (proves "this is our brain") and a valid user token signed by REX itself
 (proves "this user, now"). Neither alone is enough.
 
