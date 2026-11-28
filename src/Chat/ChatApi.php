@@ -22,7 +22,7 @@ use AskRex\Support\Log;
  * questions also carry the user token, which is only forwarded to that server's door.
  *
  * Routes: /v1/chat, /v1/chat/stop, /v1/conversations, /v1/conversation, /v1/conversation/rename,
- * /v1/conversation/delete, /v1/conversation/restore, /v1/attachment/upload, /v1/attachment.
+ * /v1/conversation/delete, /v1/conversation/restore, /v1/attachment/upload, /v1/attachment, /v1/app/result.
  * Attachments are stored here (ai_attachments, per server and user); REX forwards uploads and downloads.
  */
 class ChatApi
@@ -64,6 +64,8 @@ class ChatApi
         switch ($path) {
             case '/v1/chat':
                 return $this->chat($server, $store, $userId, $source, $data, (string) ($headers['authorization'] ?? ''));
+            case '/v1/app/result':
+                return $this->appResult($store, new AppRequests((string) $server['id']), $userId, (string) ($data['request_id'] ?? ''));
             case '/v1/attachment/upload':
                 return $this->upload((string) $server['id'], $userId, $data);
             case '/v1/attachment':
@@ -94,13 +96,64 @@ class ChatApi
     }
 
     /**
-     * One question: the door's instructions and tools for this user, then the agent loop.
+     * One question. A field app question is answered once per request id: asking again with the same id (after a lost
+     * connection) gives the stored outcome, and the answer is finished and stored even when the caller disconnects.
      *
      * @param array<string, mixed> $server
      * @param array<string, mixed> $data
      * @return array{0: int, 1: array<string, mixed>}
      */
     private function chat(array $server, ConversationStore $store, int $userId, string $source, array $data, string $authorization): array
+    {
+        $requestId = (string) ($data['request_id'] ?? '');
+        if ($source !== 'app' || !StopSignal::validId($requestId)) {
+            return $this->answer($server, $store, $userId, $source, $data, $authorization);
+        }
+        $requests = new AppRequests((string) $server['id']);
+        if (!$requests->start($userId, $requestId)) {
+            return $this->appResult($store, $requests, $userId, $requestId);
+        }
+        ignore_user_abort(true);
+        [$status, $body] = $this->answer($server, $store, $userId, $source, $data, $authorization);
+        if ($status === 200) {
+            $requests->finish($userId, $requestId, (int) $body['conversation_id'], (int) ($body['message']['id'] ?? 0));
+        } else {
+            $conversationId = isset($body['conversation_id']) ? (int) $body['conversation_id'] : null;
+            $requests->fail($userId, $requestId, $conversationId, (string) ($body['error'] ?? 'failed'));
+        }
+        return [$status, $body + ['request_id' => $requestId, 'status' => $status === 200 ? 'done' : 'failed']];
+    }
+
+    /**
+     * The stored outcome of a field app question: status running, done (with the answer) or failed (with the error).
+     *
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function appResult(ConversationStore $store, AppRequests $requests, int $userId, string $requestId): array
+    {
+        $request = $requests->find($userId, $requestId);
+        if ($request === null) {
+            return [404, ['error' => 'Unknown request.']];
+        }
+        $response = ['request_id' => $requestId, 'status' => $request->status,
+            'conversation_id' => $request->conversation_id !== null ? (int) $request->conversation_id : null];
+        if ($request->status === 'done') {
+            $response['message'] = ['id' => (int) $request->message_id, 'role' => 'assistant']
+                + (array) $store->findDisplay((int) $request->message_id, $userId);
+        } elseif ($request->status === 'failed') {
+            $response['error'] = (string) $request->error;
+        }
+        return [200, $response];
+    }
+
+    /**
+     * Answers one question: the door's instructions and tools for this user, then the agent loop.
+     *
+     * @param array<string, mixed> $server
+     * @param array<string, mixed> $data
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function answer(array $server, ConversationStore $store, int $userId, string $source, array $data, string $authorization): array
     {
         $question = trim((string) ($data['message'] ?? ''));
         if ($question === '' || mb_strlen($question) > self::MAX_QUESTION) {
