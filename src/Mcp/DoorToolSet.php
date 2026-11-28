@@ -39,8 +39,8 @@ class DoorToolSet implements ToolSetInterface
         try {
             $result = $this->door->callTool($name, $input);
         } catch (DoorException $e) {
-            // Every tool_use needs a tool_result, so a failed door call becomes an error result the model can explain.
-            return ['content' => 'The REX server could not run this tool right now (' . $e->getMessage() . ').', 'is_error' => true, 'output' => []];
+            // Every tool_use needs a tool_result, so a failed door call becomes an error result the model can act on.
+            return ['content' => self::doorError($name, $e), 'is_error' => true, 'output' => []];
         }
         $text = '';
         foreach ((array) ($result['content'] ?? []) as $block) {
@@ -50,5 +50,19 @@ class DoorToolSet implements ToolSetInterface
         }
         $output = $result['structuredContent'] ?? [];
         return ['content' => $text, 'is_error' => !empty($result['isError']), 'output' => is_array($output) ? $output : []];
+    }
+
+    /** What the model is told when the door refused or failed a tool call (docs/contracts/door-protocol.md, Errors). */
+    private static function doorError(string $name, DoorException $e): string
+    {
+        switch ($e->getCode()) {
+            case -32002:
+            case -32602:
+                return "Tool $name is not available to this user. Use only the tools in your tool list; do not try it again.";
+            case -32003:
+                return 'Too many tool calls this minute. Answer with what you have, or tell the user to ask again in a minute.';
+            default:
+                return 'The REX server could not run this tool right now (' . $e->getMessage() . ').';
+        }
     }
 }
