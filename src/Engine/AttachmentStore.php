@@ -136,21 +136,6 @@ class AttachmentStore
     }
 
     /**
-     * A screenshot saved with a test result (ai_test_results), which the team may open (testers, the developer), not only
-     * its uploader. The caller checks that the viewer may use Tester mode.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function findForTestResult(int $id): ?array
-    {
-        if (!DB::table('ai_test_results')->where('attachment_id', $id)->exists()) {
-            return null;
-        }
-        $row = $this->table()->where('id', $id)->first();
-        return $row === null ? null : (array) $row;
-    }
-
-    /**
      * Content blocks for the model: a label per file plus the image, the PDF or the text.
      *
      * @param array<int, array<string, mixed>> $rows
@@ -233,20 +218,18 @@ class AttachmentStore
                 $lines[] = '... more rows: read them with read_attachment (attachment ' . $row['id'] . ', sheet "' . $name . '").';
             }
         }
-        return implode("\n", $lines) . "\nTo check whether this file can be imported (locations, location meta, planning/calls, users, "
-            . 'units), use check_import_file.';
+        return implode("\n", $lines);
     }
 
-    /** Removes uploads never sent within a day, and files older than ai.attachments.keep_days. */
+    /**
+     * Removes this server's uploads never sent within a day, and its files older than ai.attachments.keep_days. (Test
+     * results with screenshots stay in REX, so the brain keeps no files for them.)
+     */
     private function cleanup(): void
     {
         $keepDays = (int) ($this->config->get('ai.attachments.keep_days') ?: 90);
-        // Screenshots saved with a test result stay as long as the test plan.
-        $testScreenshots = DB::table('ai_test_results')->whereNotNull('attachment_id')->select('attachment_id');
-        DB::table('ai_attachments')->whereNull('conversation_id')->where('created_at', '<', gmdate('Y-m-d H:i:s', time() - 86400))
-            ->whereNotIn('id', $testScreenshots)->delete();
-        DB::table('ai_attachments')->where('created_at', '<', gmdate('Y-m-d H:i:s', time() - $keepDays * 86400))
-            ->whereNotIn('id', $testScreenshots)->delete();
+        $this->table()->whereNull('conversation_id')->where('created_at', '<', gmdate('Y-m-d H:i:s', time() - 86400))->delete();
+        $this->table()->where('created_at', '<', gmdate('Y-m-d H:i:s', time() - $keepDays * 86400))->delete();
     }
 
     /** The attachments of this REX server. */

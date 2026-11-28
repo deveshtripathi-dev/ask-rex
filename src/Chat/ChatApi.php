@@ -4,6 +4,7 @@ namespace AskRex\Chat;
 
 use AskRex\Engine\AgentLoop;
 use AskRex\Engine\AssistantException;
+use AskRex\Engine\AttachmentStore;
 use AskRex\Engine\ConversationStore;
 use AskRex\Engine\Models;
 use AskRex\Engine\Pricing;
@@ -21,7 +22,8 @@ use AskRex\Support\Log;
  * questions also carry the user token, which is only forwarded to that server's door.
  *
  * Routes: /v1/chat, /v1/chat/stop, /v1/conversations, /v1/conversation, /v1/conversation/rename,
- * /v1/conversation/delete, /v1/conversation/restore.
+ * /v1/conversation/delete, /v1/conversation/restore, /v1/attachment/upload, /v1/attachment.
+ * Attachments are stored here (ai_attachments, per server and user); REX forwards uploads and downloads.
  */
 class ChatApi
 {
@@ -62,6 +64,16 @@ class ChatApi
         switch ($path) {
             case '/v1/chat':
                 return $this->chat($server, $store, $userId, $source, $data, (string) ($headers['authorization'] ?? ''));
+            case '/v1/attachment/upload':
+                return $this->upload((string) $server['id'], $userId, $data);
+            case '/v1/attachment':
+                $file = (new AttachmentStore((string) $server['id'], $this->config))->find((int) ($data['attachment_id'] ?? 0), $userId);
+                if ($file === null) {
+                    return [404, ['error' => 'File not found.']];
+                }
+                return [200, ['name' => $file['name'], 'kind' => $file['kind'], 'mime' => $file['mime'],
+                    'text' => $file['kind'] === 'text' ? (string) $file['text'] : null,
+                    'data' => $file['kind'] === 'text' ? null : base64_encode((string) $file['content'])]];
             case '/v1/chat/stop':
                 StopSignal::request((string) $server['id'], $userId, (string) ($data['request_id'] ?? ''));
                 return [200, ['stopped' => true]];
@@ -109,6 +121,10 @@ class ChatApi
             if ($conversationId === 0 || $store->provider($conversationId) !== $provider) {
                 $conversationId = $store->create($userId, $question, ['mode' => (string) ($data['mode'] ?? 'assistant')], $provider, $source);
             }
+            // Files attached to this question (only the user's own, not used in another conversation).
+            $attachments = new AttachmentStore((string) $server['id'], $this->config);
+            $files = $attachments->forQuestion($userId, (array) ($data['attachment_ids'] ?? []), $conversationId);
+            $attachments->attach(array_map('intval', array_column($files, 'id')), $conversationId);
             $doorUrl = $source === 'app' ? (string) $server['app_door_url'] : (string) $server['backoffice_door_url'];
             $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)));
             $system = (array) ($door->initialize()['rex']['systemBlocks'] ?? []);
@@ -122,7 +138,7 @@ class ChatApi
             $loop = new AgentLoop(
                 new RequestScope($userId),
                 Models::client($this->config, $provider),
-                new DoorToolSet($door),
+                new BrainToolSet(new DoorToolSet($door), $attachments, $userId),
                 $store,
                 $system,
                 $turns,
@@ -135,7 +151,7 @@ class ChatApi
                 });
             }
             try {
-                $answer = $loop->run($conversationId, $question, (string) ($data['context'] ?? ''));
+                $answer = $loop->run($conversationId, $question, (string) ($data['context'] ?? ''), $files);
             } finally {
                 if (StopSignal::validId($requestId)) {
                     StopSignal::clear((string) $server['id'], $userId, $requestId);
@@ -147,6 +163,30 @@ class ChatApi
         } catch (DoorException $e) {
             Log::write('ask-rex-errors.txt', '[' . gmdate('Y-m-d H:i:s') . "] door {$server['id']}: " . $e->getMessage());
             return [502, ['error' => 'Ask REX could not reach this REX server\'s data right now. Please try again later.']];
+        }
+    }
+
+    /**
+     * Stores a file REX forwarded ({name, data: base64}); returns the attachment for the chat (id, name, kind, size).
+     *
+     * @param array<string, mixed> $data
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function upload(string $serverId, int $userId, array $data): array
+    {
+        $bytes = base64_decode((string) ($data['data'] ?? ''), true);
+        $maxBytes = (int) (($this->config->get('ai.attachments.max_mb') ?: 10) * 1024 * 1024);
+        if ($bytes === false || $bytes === '') {
+            return [400, ['error' => 'The file could not be uploaded.']];
+        }
+        if (strlen($bytes) > $maxBytes) {
+            return [400, ['error' => 'Files can be at most ' . round($maxBytes / 1048576) . ' MB.']];
+        }
+        try {
+            $store = new AttachmentStore($serverId, $this->config);
+            return [200, ['attachment' => $store->storeBytes($userId, (string) ($data['name'] ?? 'file'), $bytes)]];
+        } catch (\InvalidArgumentException $e) {
+            return [400, ['error' => $e->getMessage()]];
         }
     }
 

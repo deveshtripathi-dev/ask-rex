@@ -9,6 +9,7 @@
         "ext-json": "*",
         "ext-pdo": "*",
         "illuminate/database": "^8.83",
+        "phpoffice/phpspreadsheet": "^1.29",
         "robmorgan/phinx": "^0.12"
     },
     "require-dev": {
