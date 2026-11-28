@@ -266,7 +266,7 @@ class ConversationStore
 
     private static function providerOf(string $model): string
     {
-        foreach (['claude', 'gemini', 'demo'] as $provider) {
+        foreach (['claude', 'gemini', 'ollama', 'demo'] as $provider) {
             if (stripos($model, $provider) !== false) {
                 return $provider;
             }

@@ -27,15 +27,23 @@ return [
     ],
 
     'ai' => [
-        'provider' => 'gemini', // gemini or claude; phase 3 adds the router and our own model
+        'provider' => 'gemini', // gemini, claude or ollama (our own model); phase 3 adds the router
         'gemini_api_key' => '',
         'gemini_model' => 'gemini-3.8-flash',
         'gemini_fallback_models' => ['gemini-3.6-flash', 'gemini-2.5-flash'],
         'anthropic_api_key' => '',
         'model' => 'claude-sonnet-5-5',
         'effort' => 'medium',
+        // Our own model on Ollama (provider ollama), e.g. Gemma 4. think: reason first (better, much slower on a CPU).
+        'ollama_url' => 'http://127.0.0.1:11434',
+        'ollama_model' => 'gemma4:e4b',
+        'ollama_think' => false,
+        'ollama_context' => 32768,
+        'ollama_timeout' => 600,
         'prices' => [],
         'max_tool_turns' => 8,
+        'time_budget' => 150, // seconds; after it no more tools, the model answers (raise for our own model on a CPU)
+        'max_request_seconds' => 300, // PHP time limit of one request (above time_budget plus one model call)
         'max_messages_per_hour' => 30,
         'max_tokens_per_day' => 2000000,
         'attachments' => ['max_mb' => 10, 'keep_days' => 90],

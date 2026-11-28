@@ -119,7 +119,8 @@ class ChatApi
                 $store,
                 $system,
                 (int) ($this->config->get('ai.max_tool_turns') ?: 8),
-                150
+                // Seconds after which no more tools are offered, so the answer comes in time.
+                (int) ($this->config->get('ai.time_budget') ?: 150)
             );
             if (StopSignal::validId($requestId)) {
                 $serverId = (string) $server['id'];

@@ -8,8 +8,9 @@ namespace AskRex\Engine;
 class Models
 {
     /**
-     * The model provider: "claude", "gemini" or "demo" (free keyword-based stand-in, see DemoClient).
-     * ai.provider decides when its key is set; without ai.provider the first configured key wins
+     * The model provider: "claude", "gemini", "ollama" (our own model, see OllamaClient) or "demo" (free keyword-based
+     * stand-in, see DemoClient). ai.provider decides when its key is set (for "ollama": ai.ollama_model); without
+     * ai.provider the first configured key wins
      * (Claude, then Gemini). With no key at all, a debug (development) environment uses "demo";
      * anywhere else the assistant is off (null).
      *
@@ -19,6 +20,9 @@ class Models
     {
         $keys = ['claude' => self::apiKey($config, 'claude'), 'gemini' => self::apiKey($config, 'gemini')];
         $chosen = $config->get('ai.provider');
+        if ($chosen === 'ollama' && (string) $config->get('ai.ollama_model') !== '') {
+            return 'ollama';
+        }
         if ($chosen === 'demo' || (isset($keys[$chosen]) && !empty($keys[$chosen]))) {
             return $chosen;
         }
@@ -62,6 +66,15 @@ class Models
                 self::apiKey($config, 'claude'),
                 (string) ($config->get('ai.model') ?: 'claude-opus-5-5'),
                 (string) ($config->get('ai.effort') ?: 'medium')
+            );
+        }
+        if ($provider === 'ollama') {
+            return new OllamaClient(
+                (string) ($config->get('ai.ollama_url') ?: 'http://127.0.0.1:11434'),
+                (string) $config->get('ai.ollama_model'),
+                (bool) $config->get('ai.ollama_think'),
+                (int) ($config->get('ai.ollama_context') ?: 32768),
+                (int) ($config->get('ai.ollama_timeout') ?: 600)
             );
         }
         return new DemoClient();

@@ -13,11 +13,12 @@ use AskRex\Support\Config;
 use AskRex\Support\Database;
 use AskRex\Support\Log;
 
-set_time_limit(300);
 header('Content-Type: application/json');
 
 try {
     $config = Config::load(__DIR__ . '/../config.php');
+    // Our own model on a CPU can need many minutes per question (ai.max_request_seconds).
+    set_time_limit((int) ($config->get('ai.max_request_seconds') ?: 300));
     if ($config->get('log_dir')) {
         Log::setDirectory((string) $config->get('log_dir'));
     }
