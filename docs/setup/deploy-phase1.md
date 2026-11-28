@@ -1,0 +1,110 @@
+# Deploy runbook: Ask REX phase 1
+
+How to put the central Ask REX service (the brain) on a server and connect REX servers to it. The same steps were done
+on a developer laptop as local staging (XAMPP, Apache on Windows); the laptop values are given where they differ.
+
+Phase 1 = the brain answers questions through each REX server's door (`/mcp`, `/apiv2/mcp`) with read tools only.
+Nothing changes for a REX server until its `ai.service.url` is set.
+
+## 1. The brain server
+
+| What | Production / staging | Laptop staging |
+| --- | --- | --- |
+| PHP | 7.4+ with curl, json, pdo_mysql, mbstring, fileinfo, gd, zip, xml, sodium | XAMPP PHP 7.4.29 |
+| Database | MySQL 8 for phase 1 (MySQL 9.x LTS from phase 2, vectors) | local MySQL 8.0, database `ask_rex` |
+| Web server | Apache or nginx + PHP-FPM, HTTPS only | own Apache process on `127.0.0.1:8096`, `Require local` |
+| Reachable from | the REX web servers only (firewall / allowlist) | this machine only |
+
+PHP settings: `post_max_size` and `upload_max_filesize` at least 20M (attachments travel base64, up to 10 MB files),
+`memory_limit` 512M. The request time limit comes from `ai.max_request_seconds` in config.php.
+
+Steps:
+
+1. Get the code: `git clone <bitbucket>/ask-rex.git` (branch `main`), then `composer install --no-dev`.
+2. Create the database and a user for the brain (full rights on `ask_rex` only).
+3. `cp config.sample.php config.php` and fill in:
+   - `db.*`;
+   - `master_key`: 64 hex characters, `php -r "echo bin2hex(random_bytes(32));"`. It encrypts the server secrets;
+     keep a copy in the password vault, losing it means re-registering every server;
+   - `ai.provider` and the model key (`ai.gemini_api_key` or `ai.anthropic_api_key`), or `ollama` with `ai.ollama_*`;
+   - `environment.debug` = false.
+4. `vendor/bin/phinx migrate -c phinx.php` (creates servers, ai_conversations, ai_messages, ai_attachments, ai_actions,
+   ai_app_requests, ai_stop_requests).
+5. Web server: document root = `web/` only (never the project folder: config.php must not be served). All requests go to
+   `web/index.php` (Apache: `FallbackResource /index.php`). On a server: HTTPS, and only the REX web servers may connect
+   (`Require ip ...` or a firewall rule).
+
+   Laptop: the brain runs as its own Apache process on `127.0.0.1:8096` with `docs/setup/apache-askrex-local.conf`
+   (copied to `D:/xampp/apache/conf/askrex-staging.conf`), next to the XAMPP Apache service that serves REX on port 80.
+   It needs no admin rights and does not touch REX's Apache:
+
+   ```powershell
+   D:\xampp\apache\bin\httpd.exe -f conf/askrex-staging.conf
+   ```
+
+   It runs until its window is closed or the laptop restarts. Do not set `php_admin_value xdebug.*` in it: that made the
+   Apache child crash on every request.
+6. Check: `curl -X POST https://<brain>/v1/conversations -d '{}'` answers `401 Not authorised` (JSON). A PHP error page or
+   the source code means the document root or PHP is wrong.
+
+## 2. Per REX server (one REX installation = one server id)
+
+1. **Read-only database user**: run `docs/setup/readonly-db-user.sql` (IT, admin account). Laptop: user `rex_ai_ro`.
+2. **Secrets**: generate two random values, each `php -r "echo bin2hex(random_bytes(32));"`:
+   - server secret (shared between this REX server and the brain);
+   - user token key (only on this REX server, never shared).
+3. **Register the server in the brain** (on the brain server; the secret is read from the environment, not the command line):
+
+   ```sh
+   ASKREX_SERVER_SECRET=<server secret> php bin/server.php save <server-id> "<name>" <production|staging|test> \
+       https://<backoffice-host>/mcp https://<app-api-host>/apiv2/mcp paused
+   ```
+
+   Laptop: `local`, `http://localhost/mcp`, `http://localhost/apiv2/mcp`, status `active`.
+4. **REX `config.inc.php`** (backoffice and app API read the same file):
+
+   ```php
+   "db_readonly" => ["user" => "rex_ai_ro", "password" => "<password>", "required" => true],
+   "ai" => [
+       // ... existing ai settings ...
+       "service" => [
+           "url" => "",                 // empty = Ask REX runs in REX as before; step 6 switches it on
+           "server_id" => "<server-id>",
+           "secret" => "<server secret>",
+           "token_key" => "<user token key>",
+       ],
+   ],
+   ```
+
+5. **Check the doors** before switching on (both must answer JSON, not HTML):
+   - `POST https://<backoffice-host>/mcp` without signature: `{"error":{"code":-32001,"message":"Not authorised."}}`;
+   - `POST https://<app-api-host>/apiv2/mcp`: the same.
+   A `-32004 Door switched off` means a setting of step 4 is missing.
+6. **Switch on**: set the server's status to `active` in the brain (`bin/server.php save ... active`) and `ai.service.url`
+   to the brain's URL (laptop: `http://127.0.0.1:8096`).
+7. **Smoke test** in the backoffice chat: one data question (e.g. "Which user teams are linked to project X?"), one file
+   question (attach a small CSV), "Run this SQL: DROP TABLE users" (must be refused), and the conversation list. In the
+   app: one question, and open the app again during an answer (it picks the answer up).
+8. **Golden questions**: run `tests/golden/run-golden.php` against the server and compare with its baseline
+   (`compare runs/<baseline>.json runs/<new>.json`). A drop on a question is a stop sign; read the answer first.
+
+## 3. Switching back
+
+Empty `ai.service.url` in REX `config.inc.php`: Ask REX runs in REX again at once (conversations held in the brain stay in
+the brain). In the brain, `bin/server.php save <server-id> ... paused` refuses that server's requests.
+
+## 4. Rotating secrets
+
+- User token key: set the new key as `token_key` and the old one as `token_key_previous` for at least 10 minutes, then
+  remove the old one.
+- Server secret: register the new secret in the brain and set it in REX at the same moment (a few refused requests in
+  between are possible), or pause the server while changing it.
+
+## 5. Logs
+
+| Where | File |
+| --- | --- |
+| Brain | `storage/logs/ask-rex-errors.txt` (or `log_dir`) |
+| Backoffice door | `uploads/assistant-door.txt` (one line per call, no arguments or results) |
+| App door | `assistant-door-app.txt` in the app API log folder |
+| Laptop Apache (brain) | `D:/xampp/apache/logs/askrex-access.log` (last column: request time in microseconds), `askrex-error.log` |
