@@ -188,10 +188,16 @@ class ChatApi
                 // A code review needs many steps (ticket, changes, diffs per file, searches), as in REX.
                 [$turns, $budget] = [max(25, $turns), max(240, $budget)];
             }
+            $tools = new BrainToolSet(new DoorToolSet($door), $attachments, $userId);
+            // REX's instructions describe every tool REX has; the door offers this user only some of them (phase 1: reads).
+            $system[] = ['type' => 'text', 'text' => 'Tools in this chat: ' . implode(', ', array_column($tools->definitions(), 'name'))
+                . '. The instructions above may mention other tools (for example AI visit verification, proposals or Confirm'
+                . ' cards): those are not available in this chat, so never call them; if the user needs one, say it is not'
+                . ' available here yet.'];
             $loop = new AgentLoop(
                 new RequestScope($userId),
                 Models::client($this->config, $provider),
-                new BrainToolSet(new DoorToolSet($door), $attachments, $userId),
+                $tools,
                 $store,
                 $system,
                 $turns,
