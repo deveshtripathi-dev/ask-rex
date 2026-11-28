@@ -112,15 +112,21 @@ class ChatApi
             $doorUrl = $source === 'app' ? (string) $server['app_door_url'] : (string) $server['backoffice_door_url'];
             $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)));
             $system = (array) ($door->initialize()['rex']['systemBlocks'] ?? []);
+            $turns = (int) ($this->config->get('ai.max_tool_turns') ?: 8);
+            // Seconds after which no more tools are offered, so the answer comes in time.
+            $budget = (int) ($this->config->get('ai.time_budget') ?: 150);
+            if (($data['mode'] ?? '') === 'developer') {
+                // A code review needs many steps (ticket, changes, diffs per file, searches), as in REX.
+                [$turns, $budget] = [max(25, $turns), max(240, $budget)];
+            }
             $loop = new AgentLoop(
                 new RequestScope($userId),
                 Models::client($this->config, $provider),
                 new DoorToolSet($door),
                 $store,
                 $system,
-                (int) ($this->config->get('ai.max_tool_turns') ?: 8),
-                // Seconds after which no more tools are offered, so the answer comes in time.
-                (int) ($this->config->get('ai.time_budget') ?: 150)
+                $turns,
+                $budget
             );
             if (StopSignal::validId($requestId)) {
                 $serverId = (string) $server['id'];
