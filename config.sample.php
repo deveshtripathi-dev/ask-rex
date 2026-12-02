@@ -7,7 +7,7 @@
  */
 
 return [
-    // Central database of the brain (MySQL 9.x in production for vector search; MySQL 8 works for phase 1).
+    // Central database of the brain (MySQL 8; vector similarity is computed in the brain).
     'db' => [
         'host' => '127.0.0.1',
         'port' => 3306,

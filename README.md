@@ -20,7 +20,8 @@ checks it. See `docs/contracts/`.
 
 0. **Preparation** (this stage): repository, contracts, tool catalog, golden questions, read-only database user.
 1. Brain and read door, behind the `ai.service.url` switch in REX.
-2. Knowledge on vectors (MySQL 9, hybrid full-text and vector search).
+2. Knowledge on vectors (hybrid full-text and vector search; embeddings stored in MySQL 8, similarity computed in the
+   brain, since MySQL 9 Community has no vector search).
 3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model.
 4. Actions through the door, with a one-time Confirm token.
 5. Rollout to all servers and removal of the old in-process Ask REX code.
@@ -35,4 +36,4 @@ checks it. See `docs/contracts/`.
 
 ## Requirements
 
-PHP 8.1 or newer, Composer, MySQL 9.x for the central database (a 9.x LTS release in production).
+PHP 8.1 or newer, Composer, MySQL 8 for the central database.

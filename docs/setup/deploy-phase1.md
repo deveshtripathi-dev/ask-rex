@@ -11,7 +11,7 @@ Nothing changes for a REX server until its `ai.service.url` is set.
 | What | Production / staging | Laptop staging |
 | --- | --- | --- |
 | PHP | 7.4+ with curl, json, pdo_mysql, mbstring, fileinfo, gd, zip, xml, sodium | XAMPP PHP 7.4.29 |
-| Database | MySQL 8 for phase 1 (MySQL 9.x LTS from phase 2, vectors) | local MySQL 8.0, database `ask_rex` |
+| Database | MySQL 8 (also from phase 2: vectors are stored in MySQL, similarity is computed in the brain) | local MySQL 8.0, database `ask_rex` |
 | Web server | Apache or nginx + PHP-FPM, HTTPS only | own Apache process on `127.0.0.1:8096`, `Require local` |
 | Reachable from | the REX web servers only (firewall / allowlist) | this machine only |
 
