@@ -5,7 +5,8 @@
  *
  * Usage:
  *   php bin/knowledge.php import <path to a REX config.inc.php>   copy tickets, modules and approved summaries from that REX database once
- *   php bin/knowledge.php sync [--seconds=1800]                   copy new and changed finished Jira tickets (nightly, before index; 0 = no time limit)
+ *   php bin/knowledge.php schema [<path to a REX config.inc.php>]  snapshot that database's table, column and right names (no data); no path: show the snapshot's date
+ *   php bin/knowledge.php sync [--seconds=1800]                  copy new and changed finished Jira tickets (nightly, before index; 0 = no time limit)
  *   php bin/knowledge.php tag                                     link new and changed tickets to modules (nightly, after sync)
  *   php bin/knowledge.php index [--limit=N]                       embed new and changed tickets (nightly; the first run takes hours on a CPU)
  *   php bin/knowledge.php search "<query>" [--mode=hybrid|keyword|vector] [--kind=bug] [--module=locations] [--old] [--limit=5]
@@ -22,6 +23,7 @@ use AskRex\Knowledge\KnowledgeIndex;
 use AskRex\Knowledge\KnowledgeSearch;
 use AskRex\Knowledge\KnowledgeSettings;
 use AskRex\Knowledge\ModuleTagger;
+use AskRex\Knowledge\RexSchema;
 use AskRex\Support\Config;
 use AskRex\Support\Database;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -49,6 +51,25 @@ switch ($argv[1] ?? '') {
         }
         $result = KnowledgeImport::fromRexConfig($rexConfig['db'])->run();
         echo "Imported {$result['tickets']} tickets, {$result['modules']} module links, {$result['summaries']} new approved summaries.\n";
+        break;
+
+    case 'schema':
+        $schema = new RexSchema();
+        $file = $arguments[0] ?? '';
+        if ($file === '') {
+            $taken = $schema->takenAt();
+            echo $taken === null
+                ? "No schema snapshot yet: php bin/knowledge.php schema <REX config.inc.php>\n"
+                : 'Schema snapshot of ' . $taken . ' UTC: ' . count($schema->tables()) . " tables.\n";
+            break;
+        }
+        $rexConfig = is_file($file) ? include $file : null;
+        if (!is_array($rexConfig) || !is_array($rexConfig['db'] ?? null)) {
+            fwrite(STDERR, "Give the path of a REX config.inc.php with a db section.\n");
+            exit(1);
+        }
+        $result = $schema->snapshot(RexSchema::connect($rexConfig));
+        echo "Schema snapshot: {$result['tables']} tables, {$result['columns']} columns, {$result['rights']} rights.\n";
         break;
 
     case 'sync':
@@ -114,6 +135,6 @@ switch ($argv[1] ?? '') {
         break;
 
     default:
-        fwrite(STDERR, "Usage: php bin/knowledge.php import <rex config.inc.php> | sync [--seconds=N] | tag | index [--limit=N] | search \"<query>\" [--mode=...] | stats\n");
+        fwrite(STDERR, "Usage: php bin/knowledge.php import <rex config.inc.php> | schema [<rex config.inc.php>] | sync [--seconds=N] | tag | index [--limit=N] | search \"<query>\" [--mode=...] | stats\n");
         exit(1);
 }

@@ -133,9 +133,13 @@ servers. Search is hybrid: the full-text search REX uses today plus a search on 
    after `--seconds`, default 1800, and the next run continues); tag links new and changed tickets to modules (the
    module list in `src/Knowledge/Modules.php` is a copy of REX's: change both together); index only embeds new and
    changed tickets. Without step 3 the first sync copies every finished ticket (no summaries then).
-8. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
+8. **Schema snapshot** (for checking module summaries): `php bin/knowledge.php schema <path to a REX config.inc.php>`
+   copies that database's table, column and right names into `ai_rex_schema` (no data; the `db_readonly` login is used
+   when the config has one). Take it from a server on the newest REX release, and again after a release with
+   migrations; `php bin/knowledge.php schema` shows its date.
+9. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
    `php tests/knowledge/retrieval-eval.php make` then `run` compares keyword, vector and hybrid search.
-9. **Switch on**: `knowledge.enabled = true`. The door still decides who may search
+10. **Switch on**: `knowledge.enabled = true`. The door still decides who may search
    (REX right `ai.knowledge.right`): the brain answers `search_knowledge` and `get_module_knowledge` itself only when the
    door offers them to the user, and a ticket that is not in the brain yet is read by the door (live from Jira).
 
