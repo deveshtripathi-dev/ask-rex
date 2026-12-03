@@ -88,6 +88,19 @@ class KnowledgeSettings
         return empty($code->names()) ? null : $code;
     }
 
+    /** Whether a summary that passed the code check is approved without a person (default on, as in REX). */
+    public function autoApprove(): bool
+    {
+        return $this->config->get('knowledge.summaries.auto_approve') !== false;
+    }
+
+    /** How many module summaries the nightly run (summaries build --due) writes at most (default 3, as in REX). */
+    public function summariesPerNight(): int
+    {
+        $value = $this->config->get('knowledge.summaries.per_night');
+        return max(0, $value === null ? 3 : (int) $value);
+    }
+
     /**
      * Names that are safe inside JQL quotes.
      *

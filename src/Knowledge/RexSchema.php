@@ -14,7 +14,9 @@ class RexSchema
 {
     /** @var array<string, string[]>|null table => columns, loaded once */
     private ?array $columns = null;
-    /** @var array<string, bool>|null */
+    /** @var array<string, bool>|null lower-case column name => true */
+    private ?array $columnNames = null;
+    /** @var array<string, bool>|null lower-case right name => true */
     private ?array $rights = null;
 
     /**
@@ -62,6 +64,7 @@ class RexSchema
             }
         });
         $this->columns = null;
+        $this->columnNames = null;
         $this->rights = null;
         return ['tables' => count(array_unique(array_column($columns, 0))), 'columns' => count($columns), 'rights' => count($rights)];
     }
@@ -90,23 +93,30 @@ class RexSchema
         return isset($this->load()[$name]);
     }
 
-    /** Whether any table has a column of this name. */
+    /** Whether any table has a column of this name (case-insensitive, as MySQL compares names). */
     public function hasColumn(string $name): bool
     {
-        foreach ($this->load() as $columns) {
-            if (in_array($name, $columns, true)) {
-                return true;
+        if ($this->columnNames === null) {
+            $this->columnNames = [];
+            foreach ($this->load() as $columns) {
+                foreach ($columns as $column) {
+                    $this->columnNames[mb_strtolower($column)] = true;
+                }
             }
         }
-        return false;
+        return isset($this->columnNames[mb_strtolower($name)]);
     }
 
+    /** Whether a right of this name exists (case-insensitive). */
     public function hasRight(string $name): bool
     {
         if ($this->rights === null) {
-            $this->rights = array_fill_keys(array_map('strval', DB::table('ai_rex_schema')->where('kind', 'right')->pluck('name')->all()), true);
+            $this->rights = [];
+            foreach (DB::table('ai_rex_schema')->where('kind', 'right')->pluck('name')->all() as $right) {
+                $this->rights[mb_strtolower((string) $right)] = true;
+            }
         }
-        return isset($this->rights[$name]);
+        return isset($this->rights[mb_strtolower($name)]);
     }
 
     /** @return array<string, string[]> */

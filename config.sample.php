@@ -67,6 +67,12 @@ return [
         'code_repos' => [],
         'code_branch' => 'development_features', // main branch whose code module summaries describe and are checked against
         'max_age_years' => 4,
+        // Module summaries (bin/knowledge.php summaries), written with ai.provider and checked against the code
+        // (code_repos) and the REX schema snapshot (bin/knowledge.php schema).
+        'summaries' => [
+            'per_night' => 3, // at most this many modules per nightly "summaries build --due"
+            'auto_approve' => true, // a draft that passed the check is used at once; false: a person approves each one
+        ],
         'keyword_weight' => 0.3, // weight of the keyword list against the meaning list (1) when merging results
         'min_similarity' => 0.45, // chunks less similar to the question are no meaning match
         'embeddings' => [
