@@ -54,7 +54,10 @@ class KnowledgeImport
             }
         });
         $summaries = 0;
-        foreach ($this->rex->query("SELECT * FROM ai_module_summaries WHERE status = 'approved'")->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+        // Once the brain writes summaries itself (they keep their brain conversation id; copied ones have none),
+        // REX's are not copied any more: an older REX version would otherwise replace the brain's own.
+        $brainWrites = DB::table('ai_module_summaries')->whereNotNull('conversation_id')->exists();
+        foreach ($brainWrites ? [] : $this->rex->query("SELECT * FROM ai_module_summaries WHERE status = 'approved'")->fetchAll(\PDO::FETCH_ASSOC) as $row) {
             unset($row['id']);
             // A REX conversation id means nothing in the brain.
             $row['conversation_id'] = null;

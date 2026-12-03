@@ -128,7 +128,8 @@ servers. Search is hybrid: the full-text search REX uses today plus a search on 
    and web_app on the brain server, kept fresh by a `git fetch` in the same cron, listed in `knowledge.code_repos`.
    Without them tickets are tagged by their text and links only.
 6. **Embed**: `php bin/knowledge.php index`. The first run embeds every ticket (hours on a CPU, run it in the background).
-7. **Nightly from cron**: `php bin/knowledge.php sync && php bin/knowledge.php tag && php bin/knowledge.php index`.
+7. **Nightly from cron**: `php bin/knowledge.php sync && php bin/knowledge.php tag && php bin/knowledge.php index`,
+   then `php bin/knowledge.php summaries build --due` (separately: a failed summary must not stop the sync).
    The sync copies the finished tickets changed since the newest stored one per project (seconds to minutes; it stops
    after `--seconds`, default 1800, and the next run continues); tag links new and changed tickets to modules (the
    module list in `src/Knowledge/Modules.php` is a copy of REX's: change both together); index only embeds new and
@@ -143,5 +144,18 @@ servers. Search is hybrid: the full-text search REX uses today plus a search on 
    (REX right `ai.knowledge.right`): the brain answers `search_knowledge` and `get_module_knowledge` itself only when the
    door offers them to the user, and a ticket that is not in the brain yet is read by the door (live from Jira).
 
-Module summaries (drafts, checks and the review page) still run in REX: new approved summaries reach the brain
-only when step 3 is run again (it also updates tickets and module links).
+### Module summaries
+
+The brain writes the module summaries itself, with the same prompts and checks as REX:
+
+1. Needs the code checkouts (step 5) and the schema snapshot (step 8); without them every draft waits for a person.
+2. `php bin/knowledge.php summaries build --due` (nightly, see step 7) writes a draft for at most
+   `knowledge.summaries.per_night` modules (default 3) whose newest built ticket is newer than their summary. Each draft
+   is checked against the code and the snapshot and corrected by a second AI call; a draft that passes is approved at
+   once (`knowledge.summaries.auto_approve`, default true). The AI calls are stored as conversations of server `brain`,
+   so they show in the usage and cost reports.
+3. Review on the command line: `summaries list`, `summaries show <id|module> [--diff]`, `summaries approve <id>
+   [--file=edited.md]`, `summaries reject <id> "<reason>"`. REX's review page (/assistant/knowledge) keeps showing
+   REX's own copy until phase 5.
+4. Once the brain has written a summary, `import` copies no more summaries from REX. Set REX's
+   `ai.knowledge.summaries_per_night` to 0 on the servers that use the brain, so the summaries are not written twice.
