@@ -3,20 +3,31 @@
 namespace AskRex\Knowledge;
 
 /**
- * Which files each ticket's commits changed, from read-only local git checkouts of the REX repositories (config
- * knowledge.code_repos), for tagging tickets by module. The same rules as ticketFiles() in REX's Qa\CodeRepos. Git runs
+ * Read-only access to local git checkouts of the REX repositories (config knowledge.code_repos): which files each
+ * ticket's commits changed (module tagging) and the code at the main branch (knowledge.code_branch, default
+ * development_features) for writing and checking module summaries. The same rules as REX's Qa\CodeRepos. Git runs
  * through proc_open with an argument array (no shell); output goes to a temporary file, because pipes block on Windows.
  */
 class CodeFiles
 {
+    /** Files never read or shown (secrets, dependencies). */
+    private const HIDDEN = '#(^|/)(config[^/]*\.inc\.php|\.env[^/]*|.*\.(pem|key|p12|keystore))$|(^|/)(vendor|node_modules)/#i';
+    private const TIMEOUT = 90;
+    /** git pathspecs that leave out dependencies, secrets and built files */
+    private const EXCLUDES = [':(exclude)vendor', ':(exclude)node_modules', ':(exclude)**/config*.inc.php', ':(exclude)*.min.js', ':(exclude)*.min.css', ':(exclude)*.map'];
+
     /** @var array<string, string> repository name (backoffice, shared-library, app_api, web_app) => checkout path */
     private array $repos;
+    private string $branch;
+    /** @var array<string, string> repo => ref of the main branch */
+    private array $baseRefs = [];
 
     /**
      * @param array<string, string> $repos
      */
-    public function __construct(array $repos)
+    public function __construct(array $repos, string $branch = 'development_features')
     {
+        $this->branch = $branch;
         $this->repos = array_filter($repos, function ($path) {
             return is_dir($path . '/.git');
         });
@@ -67,6 +78,84 @@ class CodeFiles
             }
         }
         return array_map('array_keys', $files);
+    }
+
+    /**
+     * All files of a repository at the main branch, without dependencies, secrets and built files.
+     *
+     * @return string[]
+     */
+    public function files(string $repo): array
+    {
+        if (!isset($this->repos[$repo])) {
+            return [];
+        }
+        $output = $this->git($this->repos[$repo], ['ls-tree', '-r', '--name-only', $this->baseRef($repo), '--', '.'], self::TIMEOUT) ?? '';
+        return array_values(array_filter($this->lines($output), function ($path) {
+            return !preg_match(self::HIDDEN, $path) && !preg_match('#\.min\.(js|css)$|\.map$#', $path);
+        }));
+    }
+
+    /**
+     * Case-insensitive fixed-string search in the code at the main branch.
+     *
+     * @return string[] "path:line: text" lines
+     */
+    public function search(string $repo, string $text, int $limit = 80): array
+    {
+        if (!isset($this->repos[$repo]) || trim($text) === '') {
+            return [];
+        }
+        $ref = $this->baseRef($repo);
+        // git grep exits 1 when nothing matches: that is an empty result, not an error.
+        $output = $this->git($this->repos[$repo], array_merge(['grep', '-n', '-I', '-F', '-i', '-e', $text, $ref, '--', '.'], self::EXCLUDES), self::TIMEOUT) ?? '';
+        $result = [];
+        foreach ($this->lines($output) as $line) {
+            $line = substr($line, strlen($ref) + 1);
+            if (!preg_match(self::HIDDEN, explode(':', $line)[0])) {
+                $result[] = mb_substr($line, 0, 300);
+            }
+            if (count($result) >= $limit) {
+                break;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * The parts of lines matching an extended regex in some files at the main branch (git grep -o).
+     *
+     * @param string[] $paths files of the repository, as files() returns them
+     * @return string[] the matched parts
+     */
+    public function grepOnly(string $repo, string $pattern, array $paths, int $limit = 400): array
+    {
+        $paths = array_values(array_filter($paths, function ($path) {
+            return $path !== '' && $path[0] !== '-' && strpos($path, '..') === false && !preg_match(self::HIDDEN, $path);
+        }));
+        if (!isset($this->repos[$repo]) || empty($paths)) {
+            return [];
+        }
+        $output = $this->git($this->repos[$repo], array_merge(['grep', '-I', '-o', '-h', '-E', '-e', $pattern, $this->baseRef($repo), '--'], $paths), self::TIMEOUT) ?? '';
+        return array_slice($this->lines($output), 0, $limit);
+    }
+
+    /** origin/<main branch> when it exists (what was pushed), else the local branch. */
+    private function baseRef(string $repo): string
+    {
+        if (!isset($this->baseRefs[$repo])) {
+            $remote = 'origin/' . $this->branch;
+            $this->baseRefs[$repo] = $this->git($this->repos[$repo], ['rev-parse', '--verify', '-q', $remote], self::TIMEOUT) !== null ? $remote : $this->branch;
+        }
+        return $this->baseRefs[$repo];
+    }
+
+    /** @return string[] */
+    private function lines(string $output): array
+    {
+        return array_values(array_filter(array_map('rtrim', explode("\n", $output)), function ($line) {
+            return $line !== '';
+        }));
     }
 
     /**

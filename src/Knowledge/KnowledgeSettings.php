@@ -77,13 +77,14 @@ class KnowledgeSettings
     }
 
     /**
-     * Local git checkouts for tagging tickets by the files they changed, or null when none is set (tickets are then
-     * tagged by their text and links only).
+     * Local git checkouts for tagging tickets by the files they changed and for module summaries (code at the main
+     * branch knowledge.code_branch, default development_features), or null when none is set (tickets are then tagged by
+     * their text and links only, summaries are not checked against code).
      */
     public function codeFiles(): ?CodeFiles
     {
         $repos = array_map('strval', (array) ($this->config->get('knowledge.code_repos') ?: []));
-        $code = new CodeFiles($repos);
+        $code = new CodeFiles($repos, (string) ($this->config->get('knowledge.code_branch') ?: 'development_features'));
         return empty($code->names()) ? null : $code;
     }
 
