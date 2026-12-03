@@ -52,6 +52,45 @@ class KnowledgeSettings
         return $value === null ? 0.3 : (float) $value;
     }
 
+    /** @return string[] Jira projects the sync copies */
+    public function projects(): array
+    {
+        return $this->names($this->config->get('knowledge.projects'), ['RD', 'FR', 'RBR', 'R3', 'TS', 'SR']);
+    }
+
+    /** @return string[] Jira statuses that count as finished */
+    public function statuses(): array
+    {
+        return $this->names($this->config->get('knowledge.statuses'), ['Closed', 'Done', 'Tested']);
+    }
+
+    /**
+     * The Jira client of the sync, or null when the account is not set. The email and API token may also come from
+     * the environment (ASKREX_JIRA_EMAIL, ASKREX_JIRA_API_TOKEN), so they need not be in config.php.
+     */
+    public function jira(): ?JiraClient
+    {
+        $base = (string) $this->config->get('knowledge.jira_base_url');
+        $email = (string) ($this->config->get('knowledge.jira.email') ?: getenv('ASKREX_JIRA_EMAIL'));
+        $token = (string) ($this->config->get('knowledge.jira.api_token') ?: getenv('ASKREX_JIRA_API_TOKEN'));
+        return $base === '' || $email === '' || $token === '' ? null : new JiraClient($base, $email, $token);
+    }
+
+    /**
+     * Names that are safe inside JQL quotes.
+     *
+     * @param mixed $value
+     * @param string[] $default
+     * @return string[]
+     */
+    private function names($value, array $default): array
+    {
+        $items = array_values(array_filter(array_map('trim', array_map('strval', (array) $value)), function ($item) {
+            return preg_match('/^[A-Za-z0-9 _\'-]+$/', $item) === 1;
+        }));
+        return empty($items) ? $default : $items;
+    }
+
     public function browseUrl(string $key): string
     {
         $base = rtrim((string) $this->config->get('knowledge.jira_base_url'), '/');

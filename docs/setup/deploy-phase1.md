@@ -121,13 +121,19 @@ servers. Search is hybrid: the full-text search REX uses today plus a search on 
    `ai_knowledge_chunks`).
 3. **Copy once** from one REX server that has the knowledge base (a read-only login is enough):
    `php bin/knowledge.php import <path to a config.inc.php with that database's db section>`.
-4. **Embed**: `php bin/knowledge.php index`. The first run embeds every ticket (hours on a CPU, run it in the background);
-   then nightly from cron, it only embeds new and changed tickets.
-5. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
+4. **Jira account**: a read-only Atlassian account that sees the projects in `knowledge.projects`. Set
+   `knowledge.jira_base_url`, and the email and API token in `knowledge.jira.*` or in the environment
+   (`ASKREX_JIRA_EMAIL`, `ASKREX_JIRA_API_TOKEN`).
+5. **Embed**: `php bin/knowledge.php index`. The first run embeds every ticket (hours on a CPU, run it in the background).
+6. **Nightly from cron**: `php bin/knowledge.php sync && php bin/knowledge.php index`. The sync copies the finished
+   tickets changed since the newest stored one per project (seconds to minutes; it stops after `--seconds`, default
+   1800, and the next run continues); the index only embeds new and changed tickets. Without step 3 the first sync
+   copies every finished ticket (no module links or summaries then).
+7. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
    `php tests/knowledge/retrieval-eval.php make` then `run` compares keyword, vector and hybrid search.
-6. **Switch on**: `knowledge.enabled = true` and `knowledge.jira_base_url`. The door still decides who may search
+8. **Switch on**: `knowledge.enabled = true`. The door still decides who may search
    (REX right `ai.knowledge.right`): the brain answers `search_knowledge` and `get_module_knowledge` itself only when the
    door offers them to the user, and a ticket that is not in the brain yet is read by the door (live from Jira).
 
-Until the Jira sync runs in the brain, re-run step 3 and 4 after REX's nightly sync (or switch knowledge off to use
-each server's own copy).
+Module tagging and module summaries still run in REX: tickets new in the brain have no module links until they move.
+Until then, re-run step 3 now and then (it updates tickets and module links and adds new approved summaries).

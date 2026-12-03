@@ -5,6 +5,7 @@
  *
  * Usage:
  *   php bin/knowledge.php import <path to a REX config.inc.php>   copy tickets, modules and approved summaries from that REX database once
+ *   php bin/knowledge.php sync [--seconds=1800]                   copy new and changed finished Jira tickets (nightly, before index; 0 = no time limit)
  *   php bin/knowledge.php index [--limit=N]                       embed new and changed tickets (nightly; the first run takes hours on a CPU)
  *   php bin/knowledge.php search "<query>" [--mode=hybrid|keyword|vector] [--kind=bug] [--module=locations] [--old] [--limit=5]
  *   php bin/knowledge.php stats
@@ -14,6 +15,7 @@
 
 require __DIR__ . '/../vendor/autoload.php';
 
+use AskRex\Knowledge\JiraSync;
 use AskRex\Knowledge\KnowledgeImport;
 use AskRex\Knowledge\KnowledgeIndex;
 use AskRex\Knowledge\KnowledgeSearch;
@@ -45,6 +47,20 @@ switch ($argv[1] ?? '') {
         }
         $result = KnowledgeImport::fromRexConfig($rexConfig['db'])->run();
         echo "Imported {$result['tickets']} tickets, {$result['modules']} module links, {$result['summaries']} new approved summaries.\n";
+        break;
+
+    case 'sync':
+        $jira = $settings->jira();
+        if ($jira === null) {
+            fwrite(STDERR, "Set knowledge.jira_base_url and the Jira account (knowledge.jira.* or ASKREX_JIRA_EMAIL and ASKREX_JIRA_API_TOKEN).\n");
+            exit(1);
+        }
+        $started = microtime(true);
+        $result = (new JiraSync($jira, $settings))->run((int) ($options['seconds'] ?? 1800), function (string $line) use ($started) {
+            echo gmdate('H:i:s') . ' ' . $line . ' (' . round(microtime(true) - $started) . "s)\n";
+        });
+        echo "Saved {$result['saved']} tickets ({$result['new']} new), {$result['linked']} newer-ticket notes changed, "
+            . round(microtime(true) - $started) . 's' . ($result['finished'] ? '' : '; time is up, the next run continues') . ".\n";
         break;
 
     case 'index':
@@ -87,6 +103,6 @@ switch ($argv[1] ?? '') {
         break;
 
     default:
-        fwrite(STDERR, "Usage: php bin/knowledge.php import <rex config.inc.php> | index [--limit=N] | search \"<query>\" [--mode=...] | stats\n");
+        fwrite(STDERR, "Usage: php bin/knowledge.php import <rex config.inc.php> | sync [--seconds=N] | index [--limit=N] | search \"<query>\" [--mode=...] | stats\n");
         exit(1);
 }

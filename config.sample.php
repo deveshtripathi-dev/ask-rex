@@ -50,11 +50,17 @@ return [
     ],
 
     // Knowledge base (phase 2): finished Jira tickets shared by all REX servers, searched on words and meaning.
-    // Fill it once with bin/knowledge.php import, then bin/knowledge.php index nightly (embeds new and changed tickets).
+    // Nightly: bin/knowledge.php sync (new and changed finished tickets from Jira), then bin/knowledge.php index (embeds
+    // them). bin/knowledge.php import copies a REX server's knowledge base once (module links and approved summaries).
     'knowledge' => [
         'enabled' => false, // true: search_knowledge and get_module_knowledge run on this knowledge base, not the REX server's copy
-        'jira_base_url' => '', // e.g. https://<account>.atlassian.net, for the ticket links
-        'resolutions' => ['Done'],
+        'jira_base_url' => '', // e.g. https://<account>.atlassian.net, for the sync and the ticket links
+        // Read-only Jira account of the sync; or the environment variables ASKREX_JIRA_EMAIL and ASKREX_JIRA_API_TOKEN.
+        'jira' => ['email' => '', 'api_token' => ''],
+        // Jira projects to copy. SR = support requests: how-to answers, with client details (email addresses are masked).
+        'projects' => ['RD', 'FR', 'RBR', 'R3', 'TS', 'SR'],
+        'statuses' => ['Closed', 'Done', 'Tested'], // statuses that count as finished
+        'resolutions' => ['Done'], // tickets with other resolutions are stored but not searched
         'max_age_years' => 4,
         'keyword_weight' => 0.3, // weight of the keyword list against the meaning list (1) when merging results
         'min_similarity' => 0.45, // chunks less similar to the question are no meaning match
