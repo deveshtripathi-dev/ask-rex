@@ -124,16 +124,20 @@ servers. Search is hybrid: the full-text search REX uses today plus a search on 
 4. **Jira account**: a read-only Atlassian account that sees the projects in `knowledge.projects`. Set
    `knowledge.jira_base_url`, and the email and API token in `knowledge.jira.*` or in the environment
    (`ASKREX_JIRA_EMAIL`, `ASKREX_JIRA_API_TOKEN`).
-5. **Embed**: `php bin/knowledge.php index`. The first run embeds every ticket (hours on a CPU, run it in the background).
-6. **Nightly from cron**: `php bin/knowledge.php sync && php bin/knowledge.php index`. The sync copies the finished
-   tickets changed since the newest stored one per project (seconds to minutes; it stops after `--seconds`, default
-   1800, and the next run continues); the index only embeds new and changed tickets. Without step 3 the first sync
-   copies every finished ticket (no module links or summaries then).
-7. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
+5. **Code checkouts** (optional, better module tags): read-only clones of rex3-backoffice-v2, shared-library, app_api
+   and web_app on the brain server, kept fresh by a `git fetch` in the same cron, listed in `knowledge.code_repos`.
+   Without them tickets are tagged by their text and links only.
+6. **Embed**: `php bin/knowledge.php index`. The first run embeds every ticket (hours on a CPU, run it in the background).
+7. **Nightly from cron**: `php bin/knowledge.php sync && php bin/knowledge.php tag && php bin/knowledge.php index`.
+   The sync copies the finished tickets changed since the newest stored one per project (seconds to minutes; it stops
+   after `--seconds`, default 1800, and the next run continues); tag links new and changed tickets to modules (the
+   module list in `src/Knowledge/Modules.php` is a copy of REX's: change both together); index only embeds new and
+   changed tickets. Without step 3 the first sync copies every finished ticket (no summaries then).
+8. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
    `php tests/knowledge/retrieval-eval.php make` then `run` compares keyword, vector and hybrid search.
-8. **Switch on**: `knowledge.enabled = true`. The door still decides who may search
+9. **Switch on**: `knowledge.enabled = true`. The door still decides who may search
    (REX right `ai.knowledge.right`): the brain answers `search_knowledge` and `get_module_knowledge` itself only when the
    door offers them to the user, and a ticket that is not in the brain yet is read by the door (live from Jira).
 
-Module tagging and module summaries still run in REX: tickets new in the brain have no module links until they move.
-Until then, re-run step 3 now and then (it updates tickets and module links and adds new approved summaries).
+Module summaries (drafts, checks and the review page) still run in REX: new approved summaries reach the brain
+only when step 3 is run again (it also updates tickets and module links).

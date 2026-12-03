@@ -6,6 +6,7 @@
  * Usage:
  *   php bin/knowledge.php import <path to a REX config.inc.php>   copy tickets, modules and approved summaries from that REX database once
  *   php bin/knowledge.php sync [--seconds=1800]                   copy new and changed finished Jira tickets (nightly, before index; 0 = no time limit)
+ *   php bin/knowledge.php tag                                     link new and changed tickets to modules (nightly, after sync)
  *   php bin/knowledge.php index [--limit=N]                       embed new and changed tickets (nightly; the first run takes hours on a CPU)
  *   php bin/knowledge.php search "<query>" [--mode=hybrid|keyword|vector] [--kind=bug] [--module=locations] [--old] [--limit=5]
  *   php bin/knowledge.php stats
@@ -20,6 +21,7 @@ use AskRex\Knowledge\KnowledgeImport;
 use AskRex\Knowledge\KnowledgeIndex;
 use AskRex\Knowledge\KnowledgeSearch;
 use AskRex\Knowledge\KnowledgeSettings;
+use AskRex\Knowledge\ModuleTagger;
 use AskRex\Support\Config;
 use AskRex\Support\Database;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -63,6 +65,15 @@ switch ($argv[1] ?? '') {
             . round(microtime(true) - $started) . 's' . ($result['finished'] ? '' : '; time is up, the next run continues') . ".\n";
         break;
 
+    case 'tag':
+        $started = microtime(true);
+        $code = $settings->codeFiles();
+        $result = (new ModuleTagger($settings->projects()))->tagPending($code);
+        echo "Tagged {$result['tickets']} tickets: {$result['code']} by code, {$result['text']} by text, {$result['link']} by links, "
+            . "{$result['none']} without a module" . ($code === null ? ' (no knowledge.code_repos: no code tags)' : '')
+            . ', ' . round(microtime(true) - $started) . "s.\n";
+        break;
+
     case 'index':
         $embeddings = $settings->embeddings();
         if ($embeddings === null) {
@@ -103,6 +114,6 @@ switch ($argv[1] ?? '') {
         break;
 
     default:
-        fwrite(STDERR, "Usage: php bin/knowledge.php import <rex config.inc.php> | sync [--seconds=N] | index [--limit=N] | search \"<query>\" [--mode=...] | stats\n");
+        fwrite(STDERR, "Usage: php bin/knowledge.php import <rex config.inc.php> | sync [--seconds=N] | tag | index [--limit=N] | search \"<query>\" [--mode=...] | stats\n");
         exit(1);
 }

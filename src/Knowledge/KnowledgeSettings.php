@@ -77,6 +77,17 @@ class KnowledgeSettings
     }
 
     /**
+     * Local git checkouts for tagging tickets by the files they changed, or null when none is set (tickets are then
+     * tagged by their text and links only).
+     */
+    public function codeFiles(): ?CodeFiles
+    {
+        $repos = array_map('strval', (array) ($this->config->get('knowledge.code_repos') ?: []));
+        $code = new CodeFiles($repos);
+        return empty($code->names()) ? null : $code;
+    }
+
+    /**
      * Names that are safe inside JQL quotes.
      *
      * @param mixed $value

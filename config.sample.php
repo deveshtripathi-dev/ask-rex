@@ -61,6 +61,10 @@ return [
         'projects' => ['RD', 'FR', 'RBR', 'R3', 'TS', 'SR'],
         'statuses' => ['Closed', 'Done', 'Tested'], // statuses that count as finished
         'resolutions' => ['Done'], // tickets with other resolutions are stored but not searched
+        // Read-only git checkouts for tagging tickets by the files their commits changed (bin/knowledge.php tag), e.g.
+        // ['backoffice' => '/srv/git/rex3-backoffice-v2', 'shared-library' => ..., 'app_api' => ..., 'web_app' => ...].
+        // Empty: tickets are tagged by their text and links only.
+        'code_repos' => [],
         'max_age_years' => 4,
         'keyword_weight' => 0.3, // weight of the keyword list against the meaning list (1) when merging results
         'min_similarity' => 0.45, // chunks less similar to the question are no meaning match
