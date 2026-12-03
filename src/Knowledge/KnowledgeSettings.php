@@ -1,0 +1,75 @@
+<?php
+
+namespace AskRex\Knowledge;
+
+use AskRex\Support\Config;
+
+/**
+ * The knowledge settings of the brain (config knowledge.*), with the same defaults as ai.knowledge in REX.
+ */
+class KnowledgeSettings
+{
+    private Config $config;
+
+    public function __construct(Config $config)
+    {
+        $this->config = $config;
+    }
+
+    /** On when switched on and tickets were imported or synced; otherwise the door's knowledge tools are used. */
+    public function enabled(): bool
+    {
+        return $this->config->get('knowledge.enabled') == true;
+    }
+
+    /** @return string[] resolutions of tickets that were built (tickets without a resolution count as built) */
+    public function resolutions(): array
+    {
+        $list = array_values(array_filter(array_map('strval', (array) $this->config->get('knowledge.resolutions'))));
+        return empty($list) ? ['Done'] : $list;
+    }
+
+    /** Normal searches leave out tickets not changed for this many years. */
+    public function maxAgeYears(): int
+    {
+        return max(1, (int) ($this->config->get('knowledge.max_age_years') ?: 4));
+    }
+
+    /** Chunks less similar than this to the question are not search results on meaning. */
+    public function minSimilarity(): float
+    {
+        $value = $this->config->get('knowledge.min_similarity');
+        return $value === null ? 0.45 : (float) $value;
+    }
+
+    /**
+     * Weight of the keyword list against the meaning list (1) when merging. Below 1 because a question in the user's
+     * own words matches many tickets on common words; exact terms (a ticket key, a setting name) still rank high.
+     */
+    public function keywordWeight(): float
+    {
+        $value = $this->config->get('knowledge.keyword_weight');
+        return $value === null ? 0.3 : (float) $value;
+    }
+
+    public function browseUrl(string $key): string
+    {
+        $base = rtrim((string) $this->config->get('knowledge.jira_base_url'), '/');
+        return $base === '' ? '' : $base . '/browse/' . rawurlencode($key);
+    }
+
+    /** The embedding model, or null when none is set (search on keywords only). */
+    public function embeddings(): ?EmbeddingClient
+    {
+        $model = (string) $this->config->get('knowledge.embeddings.model');
+        if ($model === '' || ($this->config->get('knowledge.embeddings.provider') ?: 'ollama') !== 'ollama') {
+            return null;
+        }
+        return new OllamaEmbeddings(
+            (string) ($this->config->get('knowledge.embeddings.url') ?: 'http://127.0.0.1:11434'),
+            $model,
+            (int) ($this->config->get('knowledge.embeddings.dimensions') ?: 256),
+            (int) ($this->config->get('knowledge.embeddings.timeout') ?: 600)
+        );
+    }
+}

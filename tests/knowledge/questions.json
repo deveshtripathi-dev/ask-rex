@@ -1,0 +1,245 @@
+{
+    "made_with": "gemini",
+    "questions": [
+        {
+            "ticket": "FR-171",
+            "kind": "feature",
+            "title": "Availability of additional placemnt skus are showing in US & CA QC system",
+            "question": "Why are extra product options showing up in the US and Canada quality check system when they shouldn't be there?"
+        },
+        {
+            "ticket": "RD-110",
+            "kind": "feature",
+            "title": "Check-in distance setting not working",
+            "question": "Why can I still check in to locations that are much further away than the maximum distance limit I set in the project?"
+        },
+        {
+            "ticket": "RD-236",
+            "kind": "feature",
+            "title": "Global IDs in checklist export",
+            "question": "Why are the Global ID columns missing from my checklist CSV export?"
+        },
+        {
+            "ticket": "FR-2057",
+            "kind": "feature",
+            "title": "Adding intermediary total to questionnaires",
+            "question": "Can I get a total or summary of items while filling out a form in the app?"
+        },
+        {
+            "ticket": "FR-82",
+            "kind": "feature",
+            "title": "Image Gallery Management",
+            "question": "Why is the filter for users and locations not showing up in the image gallery?"
+        },
+        {
+            "ticket": "FR-77",
+            "kind": "feature",
+            "title": "Desktop version: extend the features of the user portal",
+            "question": "Can I check in on the computer even if the GPS block is turned on?"
+        },
+        {
+            "ticket": "RD-39",
+            "kind": "feature",
+            "title": "Resolve failed testing of FR-542",
+            "question": "How do I give someone permission to edit locked activities on the checklist management page?"
+        },
+        {
+            "ticket": "FR-149",
+            "kind": "feature",
+            "title": "REX APP - Exchange full days visits",
+            "question": "How do I change the date for a whole day's worth of visits at once in the app?"
+        },
+        {
+            "ticket": "RD-11",
+            "kind": "feature",
+            "title": "UK Tactical - Email changes",
+            "question": "How do I stop receiving automatic invite emails or change my email notifications?"
+        },
+        {
+            "ticket": "RD-170",
+            "kind": "feature",
+            "title": "Improve Project setting reschedule\/unassign",
+            "question": "Why can't I reschedule today's store visit if my project setting is set to 1 day?"
+        },
+        {
+            "ticket": "FR-1652",
+            "kind": "feature",
+            "title": "User Portal Payment & Expenses Redesign (call rate expense)",
+            "question": "Why is my expense claim showing as not processed even though I selected yes?"
+        },
+        {
+            "ticket": "RD-332",
+            "kind": "feature",
+            "title": "Custom role without backoffice-audit-log right results in access denied",
+            "question": "Why do I get access denied when clicking on the activity logs in my project overview if my role doesn't have the audit log permission?"
+        },
+        {
+            "ticket": "FR-156",
+            "kind": "feature",
+            "title": "REX APP - EX email generation",
+            "question": "How do I set up automatic emails for my field reps?"
+        },
+        {
+            "ticket": "RD-160",
+            "kind": "feature",
+            "title": "Re-opened visit and Variable pay issues",
+            "question": "Why am I seeing duplicate extra pay entries in quality control after a visit is reopened and sent again?"
+        },
+        {
+            "ticket": "FR-1110",
+            "kind": "feature",
+            "title": "Create payroll service",
+            "question": "How do I add a new payroll service and assign it to a user?"
+        },
+        {
+            "ticket": "FR-374",
+            "kind": "feature",
+            "title": "Call Assignment - Find Invitees: Need both options (append or replace) in after re-searching on any criteria",
+            "question": "How do I add or swap out people on a call list when I search again?"
+        },
+        {
+            "ticket": "SR-587",
+            "kind": "support",
+            "title": "Line breaks in CSV export",
+            "question": "How do I stop line breaks in survey answers from messing up my rows when I open the CSV export in Excel?"
+        },
+        {
+            "ticket": "SR-197",
+            "kind": "support",
+            "title": "Add Multipicking Option in the filter salesman",
+            "question": "Can I select multiple salespeople at the same time in the TouchPoints filter on the Unilever dashboard?"
+        },
+        {
+            "ticket": "SR-1446",
+            "kind": "support",
+            "title": "API Endpoints & Docs",
+            "question": "How do I generate a bearer token for the API?"
+        },
+        {
+            "ticket": "SR-547",
+            "kind": "support",
+            "title": "Extend active_until date for unit list items + make active again",
+            "question": "How do I reactivate a unit list and change its expiration date?"
+        },
+        {
+            "ticket": "SR-381",
+            "kind": "support",
+            "title": "Loreal Proximity Gallery TAB ",
+            "question": "Why isn't the store name showing on the photos in the Loreal Proximity gallery tab?"
+        },
+        {
+            "ticket": "SR-178",
+            "kind": "support",
+            "title": "List of latest Locations update on 4P&P",
+            "question": "How do I find out who deleted the chain from our locations and see who made the recent updates?"
+        },
+        {
+            "ticket": "SR-601",
+            "kind": "support",
+            "title": "Gerolsteiner - update in progress visits",
+            "question": "Why have my visits disappeared from the app and how can I get them to show up again after 4 weeks?"
+        },
+        {
+            "ticket": "SR-39",
+            "kind": "support",
+            "title": "Nestle merchandising project - Checklist locked question",
+            "question": "Can you check if all the names are in the dropdown list for the SADV question in the Nestlé checklist and add any that are missing?"
+        },
+        {
+            "ticket": "SR-553",
+            "kind": "support",
+            "title": "JTI account reset",
+            "question": "My planning system won't open after my computer goes to sleep, what should I do?"
+        },
+        {
+            "ticket": "SR-1166",
+            "kind": "support",
+            "title": "Field users unable to delete visits",
+            "question": "Why can't I delete visits from my schedule for a certain project?"
+        },
+        {
+            "ticket": "SR-1327",
+            "kind": "support",
+            "title": "Dashboard photo preview not showing",
+            "question": "Why can't I see the image previews on the dashboard?"
+        },
+        {
+            "ticket": "SR-1079",
+            "kind": "support",
+            "title": "Mileage claims with 0 amount",
+            "question": "Why did some of my mileage expenses show up as zero and then automatically change to the correct amount?"
+        },
+        {
+            "ticket": "RBR-9437",
+            "kind": "bug",
+            "title": "Created at time for plannings is 2 hours early",
+            "question": "Why does the created time on my visits look two hours off compared to the logs?"
+        },
+        {
+            "ticket": "RBR-3175",
+            "kind": "bug",
+            "title": "List of clients to add on a user profile is not in alphabetical order",
+            "question": "How do I sort the client list alphabetically when adding them to a user profile?"
+        },
+        {
+            "ticket": "RBR-5979",
+            "kind": "bug",
+            "title": "CLONE - app repeatedly stops working",
+            "question": "Why does the app keep crashing every time I try to plan a visit or select an option on the Whirlpool project?"
+        },
+        {
+            "ticket": "RBR-6658",
+            "kind": "bug",
+            "title": "Reopen visits with activities containing date logic",
+            "question": "Why do the activities disappear when a visit from last week is reopened?"
+        },
+        {
+            "ticket": "RBR-800",
+            "kind": "bug",
+            "title": "year\/week\/quarter-fields in planningsitems not filled after import",
+            "question": "Why are the week, quarter, and year fields empty on my dashboard after I import my planning items?"
+        },
+        {
+            "ticket": "RBR-8261",
+            "kind": "bug",
+            "title": "Sync Lists appearing for On Demand Collectors",
+            "question": "Why is the sync list still showing in my app after leaving a project with unplanned visits?"
+        },
+        {
+            "ticket": "RBR-8534",
+            "kind": "bug",
+            "title": "Export returns an empty file",
+            "question": "Why did my downloaded data report come out completely blank?"
+        },
+        {
+            "ticket": "RBR-9197",
+            "kind": "bug",
+            "title": "Planning: filter by User ID is ineffective and inexact",
+            "question": "Why doesn't searching by user number in the calendar show the right person?"
+        },
+        {
+            "ticket": "TS-1159",
+            "kind": "review",
+            "title": "product selection screen treats seperate list items of the same unit as a group",
+            "question": "Why do all items of the same unit get selected when I go back from the filters screen?"
+        },
+        {
+            "ticket": "TS-4",
+            "kind": "review",
+            "title": "Bounded data sync moment",
+            "question": "Why am I still getting data from locations I don't have access to when I click the regular sync button?"
+        },
+        {
+            "ticket": "TS-1022",
+            "kind": "review",
+            "title": "Add logging for adding photos to questions",
+            "question": "Can you check if a user actually took a photo for a form question and if it was deleted later?"
+        },
+        {
+            "ticket": "TS-1690",
+            "kind": "review",
+            "title": "Email sender customization feature",
+            "question": "Why am I still getting password reset emails from the old address instead of the new one?"
+        }
+    ]
+}

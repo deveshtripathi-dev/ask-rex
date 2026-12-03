@@ -9,6 +9,10 @@ use AskRex\Engine\ConversationStore;
 use AskRex\Engine\Models;
 use AskRex\Engine\Pricing;
 use AskRex\Engine\StopSignal;
+use AskRex\Engine\ToolSetInterface;
+use AskRex\Knowledge\KnowledgeSearch;
+use AskRex\Knowledge\KnowledgeSettings;
+use AskRex\Knowledge\KnowledgeToolSet;
 use AskRex\Mcp\DoorClient;
 use AskRex\Mcp\DoorException;
 use AskRex\Mcp\DoorToolSet;
@@ -188,7 +192,7 @@ class ChatApi
                 // A code review needs many steps (ticket, changes, diffs per file, searches), as in REX.
                 [$turns, $budget] = [max(25, $turns), max(240, $budget)];
             }
-            $tools = new BrainToolSet(new DoorToolSet($door), $attachments, $userId);
+            $tools = new BrainToolSet($this->withKnowledge(new DoorToolSet($door)), $attachments, $userId);
             // REX's instructions describe every tool REX has; the door offers this user only some of them (phase 1: reads).
             $system[] = ['type' => 'text', 'text' => 'Tools in this chat: ' . implode(', ', array_column($tools->definitions(), 'name'))
                 . '. The instructions above may mention other tools (for example AI visit verification, proposals or Confirm'
@@ -290,5 +294,12 @@ class ChatApi
         }
         $expected = hash_hmac('sha256', $timestamp . "\n" . $body, (string) $server['secret']);
         return hash_equals($expected, $signature) ? $server : null;
+    }
+
+    /** The knowledge tools run on the brain's shared knowledge base when it is switched on (knowledge.enabled). */
+    private function withKnowledge(ToolSetInterface $door): ToolSetInterface
+    {
+        $settings = new KnowledgeSettings($this->config);
+        return $settings->enabled() ? new KnowledgeToolSet($door, $settings, new KnowledgeSearch($settings, $settings->embeddings())) : $door;
     }
 }

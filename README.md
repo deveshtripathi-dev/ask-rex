@@ -31,9 +31,11 @@ checks it. See `docs/contracts/`.
 - `src/` - service code (namespace `AskRex\`), from phase 1.
 - `migrations/` - Phinx migrations of the central database.
 - `docs/contracts/` - user token, door protocol, server registry, tool catalog.
-- `docs/setup/` - setup scripts for REX servers (read-only database user).
+- `docs/setup/` - deploy runbook and setup scripts for REX servers (read-only database user).
+- `bin/` - command-line tools: `server.php` (server registry), `knowledge.php` (knowledge import, embeddings, search).
 - `tests/golden/` - golden questions and their runner, the regression test for every phase.
+- `tests/knowledge/` - retrieval test of the knowledge search (keyword vs vector vs hybrid).
 
 ## Requirements
 
-PHP 8.1 or newer, Composer, MySQL 8 for the central database.
+PHP 7.4 or newer, Composer, MySQL 8 for the central database.

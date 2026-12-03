@@ -108,3 +108,26 @@ the brain). In the brain, `bin/server.php save <server-id> ... paused` refuses t
 | Backoffice door | `uploads/assistant-door.txt` (one line per call, no arguments or results) |
 | App door | `assistant-door-app.txt` in the app API log folder |
 | Laptop Apache (brain) | `D:/xampp/apache/logs/askrex-access.log` (last column: request time in microseconds), `askrex-error.log` |
+
+## 6. Knowledge base (phase 2)
+
+The finished Jira tickets, their modules and the approved module summaries move into the brain, shared by all REX
+servers. Search is hybrid: the full-text search REX uses today plus a search on meaning (embeddings stored in
+`ai_knowledge_chunks`, cosine similarity computed in the brain; MySQL 8 is enough).
+
+1. **Embedding model**: Ollama next to the brain with `embeddinggemma:300m` (about 620 MB, CPU is fine:
+   about 2 s per ticket on a laptop, a query takes well under a second when the CPU is free). Set `knowledge.embeddings.*`.
+2. `vendor/bin/phinx migrate -c phinx.php` (creates `ai_knowledge`, `ai_knowledge_modules`, `ai_module_summaries`,
+   `ai_knowledge_chunks`).
+3. **Copy once** from one REX server that has the knowledge base (a read-only login is enough):
+   `php bin/knowledge.php import <path to a config.inc.php with that database's db section>`.
+4. **Embed**: `php bin/knowledge.php index`. The first run embeds every ticket (hours on a CPU, run it in the background);
+   then nightly from cron, it only embeds new and changed tickets.
+5. Check: `php bin/knowledge.php stats` and `php bin/knowledge.php search "location meta" --mode=hybrid`.
+   `php tests/knowledge/retrieval-eval.php make` then `run` compares keyword, vector and hybrid search.
+6. **Switch on**: `knowledge.enabled = true` and `knowledge.jira_base_url`. The door still decides who may search
+   (REX right `ai.knowledge.right`): the brain answers `search_knowledge` and `get_module_knowledge` itself only when the
+   door offers them to the user, and a ticket that is not in the brain yet is read by the door (live from Jira).
+
+Until the Jira sync runs in the brain, re-run step 3 and 4 after REX's nightly sync (or switch knowledge off to use
+each server's own copy).

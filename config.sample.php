@@ -48,4 +48,21 @@ return [
         'max_tokens_per_day' => 2000000,
         'attachments' => ['max_mb' => 10, 'keep_days' => 90],
     ],
+
+    // Knowledge base (phase 2): finished Jira tickets shared by all REX servers, searched on words and meaning.
+    // Fill it once with bin/knowledge.php import, then bin/knowledge.php index nightly (embeds new and changed tickets).
+    'knowledge' => [
+        'enabled' => false, // true: search_knowledge and get_module_knowledge run on this knowledge base, not the REX server's copy
+        'jira_base_url' => '', // e.g. https://<account>.atlassian.net, for the ticket links
+        'resolutions' => ['Done'],
+        'max_age_years' => 4,
+        'keyword_weight' => 0.3, // weight of the keyword list against the meaning list (1) when merging results
+        'min_similarity' => 0.45, // chunks less similar to the question are no meaning match
+        'embeddings' => [
+            'provider' => 'ollama',
+            'url' => 'http://127.0.0.1:11434',
+            'model' => 'embeddinggemma:300m', // empty: search on words only
+            'dimensions' => 256,
+        ],
+    ],
 ];
