@@ -126,9 +126,16 @@ TEXT;
         $text = JiraSync::withoutSecrets($text);
         $check = ['status' => 'skipped', 'notes' => ['doubts' => ['No git checkouts (knowledge.code_repos) to check the summary against the code.']]];
         if ($this->facts !== null) {
-            // The model saw these tickets and the approved summary, so it may cite both.
+            // The model saw these tickets and the approved summary, so it may cite both. Only the approved summary's
+            // citations of this module's own tickets count: a wrong one approved before (FR-170 in invites) must not
+            // be carried on as a valid source.
             $projects = $this->settings->projects();
-            $given = array_merge($keys, $approved === null ? [] : SummaryVerifier::citedKeys((string) $approved['summary'], $projects));
+            $given = $keys;
+            if ($approved !== null) {
+                $cited = SummaryVerifier::citedKeys((string) $approved['summary'], $projects);
+                $given = array_merge($given, empty($cited) ? [] : array_map('strval', DB::table('ai_knowledge_modules')
+                    ->where('module_key', $module)->whereIn('jira_key', $cited)->pluck('jira_key')->all()));
+            }
             $result = (new SummaryVerifier($this->client, $this->conversations, $this->facts))
                 ->verify($module, $text, $conversationId, $userId, $given, $projects);
             $text = $result['summary'];
