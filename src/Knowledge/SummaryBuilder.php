@@ -11,7 +11,8 @@ use Illuminate\Database\Capsule\Manager as DB;
  * database (CodeFacts), then has it checked and corrected against the code (SummaryVerifier). A summary that passes
  * the check is approved automatically when knowledge.summaries.auto_approve is on (default); otherwise it waits for a
  * person (bin/knowledge.php summaries approve). Without git checkouts nothing is checked and a person approves.
- * A port of REX's Assistant\Knowledge\SummaryBuilder (same prompt): the calls are stored as one conversation of the
+ * A port of REX's Assistant\Knowledge\SummaryBuilder (same prompt; the check also flags cited tickets the model was
+ * not given, which REX does not): the calls are stored as one conversation of the
  * brain itself (server "brain", user 0, source "knowledge") so usage and cost reports include them.
  */
 class SummaryBuilder
@@ -125,7 +126,11 @@ TEXT;
         $text = JiraSync::withoutSecrets($text);
         $check = ['status' => 'skipped', 'notes' => ['doubts' => ['No git checkouts (knowledge.code_repos) to check the summary against the code.']]];
         if ($this->facts !== null) {
-            $result = (new SummaryVerifier($this->client, $this->conversations, $this->facts))->verify($module, $text, $conversationId, $userId);
+            // The model saw these tickets and the approved summary, so it may cite both.
+            $projects = $this->settings->projects();
+            $given = array_merge($keys, $approved === null ? [] : SummaryVerifier::citedKeys((string) $approved['summary'], $projects));
+            $result = (new SummaryVerifier($this->client, $this->conversations, $this->facts))
+                ->verify($module, $text, $conversationId, $userId, $given, $projects);
             $text = $result['summary'];
             $check = [
                 'status' => $result['passed'] ? 'passed' : 'flagged',

@@ -58,9 +58,12 @@ TEXT;
     }
 
     /**
+     * @param string[] $givenTickets keys of the tickets the summary was written from (with those cited in the approved
+     *                               summary it was given); a cited ticket not among them is a doubt. Empty: not checked.
+     * @param string[] $projects Jira project keys of ticket references (RD, RBR, ...), so "UTF-8" is no ticket
      * @return array{summary: string, passed: bool, corrections: string[], doubts: string[], missing: string[]}
      */
-    public function verify(string $module, string $summary, int $conversationId, int $userId): array
+    public function verify(string $module, string $summary, int $conversationId, int $userId, array $givenTickets = [], array $projects = []): array
     {
         $names = $this->facts->check($summary);
         $labels = $this->facts->labelEvidence($summary);
@@ -103,6 +106,12 @@ TEXT;
         foreach (self::namingErrors($corrected) as $error) {
             $doubts[] = $error;
         }
+        // Brain only (not in REX): a ticket the model was not given is a mix-up (FR-170 for RD-170) or an invented source.
+        if (!empty($givenTickets)) {
+            foreach (self::uncitedTickets($corrected, $givenTickets, $projects) as $key) {
+                $doubts[] = "Cites $key, which was not among the tickets given; check that statement and its source.";
+            }
+        }
         return [
             'summary' => $corrected,
             'passed' => empty($doubts) && empty($after['missing']),
@@ -131,6 +140,39 @@ TEXT;
             }
         }
         return $errors;
+    }
+
+    /**
+     * Ticket keys a text cites that are not in $given (case-insensitive), only of the given Jira projects.
+     *
+     * @param string[] $given
+     * @param string[] $projects
+     * @return string[]
+     */
+    public static function uncitedTickets(string $text, array $given, array $projects): array
+    {
+        if (empty($projects)) {
+            return [];
+        }
+        $pattern = '/\b((?:' . implode('|', array_map(function ($project) {
+            return preg_quote($project, '/');
+        }, $projects)) . ')-\d+)\b/';
+        preg_match_all($pattern, $text, $keys);
+        $given = array_fill_keys(array_map('strtoupper', $given), true);
+        return array_values(array_filter(array_unique($keys[1]), function ($key) use ($given) {
+            return !isset($given[strtoupper($key)]);
+        }));
+    }
+
+    /**
+     * Ticket keys a text cites, of the given Jira projects.
+     *
+     * @param string[] $projects
+     * @return string[]
+     */
+    public static function citedKeys(string $text, array $projects): array
+    {
+        return self::uncitedTickets($text, [], $projects);
     }
 
     private function citedTickets(string $summary): string
