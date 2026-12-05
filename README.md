@@ -30,7 +30,9 @@ checks it. See `docs/contracts/`.
    notifications and news (the card shows the text and the recipients), test-data tools hidden on production
    servers, router rules per task type, and Diagnose mode (read only, personal data masked, logged per ticket).
    Security checks of a door: `tests/security/door-security.php` (development and test servers only).
-5. Rollout to all servers and removal of the old in-process Ask REX code.
+5. Rollout to all servers and removal of the old in-process Ask REX code. Built first: the code tools on a central
+   mirror of the repositories (`code`, `bin/code.php`) and the test browser in a central runner (`browser`), offered
+   when the door's `initialize` says `code_review` / `browser_tests`.
 
 ## Layout
 
@@ -39,7 +41,7 @@ checks it. See `docs/contracts/`.
 - `docs/contracts/` - user token, door protocol, server registry, tool catalog.
 - `docs/setup/` - deploy runbook and setup scripts for REX servers (read-only database user).
 - `bin/` - command-line tools: `server.php` (server registry), `knowledge.php` (knowledge import, embeddings, search),
-  `usage.php` (cost per server and provider).
+  `usage.php` (cost per server and provider), `code.php` (code mirror: clone, fetch, status, try the code tools).
 - `tests/golden/` - golden questions and their runner, the regression test for every phase.
 - `tests/knowledge/` - retrieval test of the knowledge search (keyword vs vector vs hybrid).
 

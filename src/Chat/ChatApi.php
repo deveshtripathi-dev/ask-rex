@@ -2,6 +2,11 @@
 
 namespace AskRex\Chat;
 
+use AskRex\Browser\BrowserRunner;
+use AskRex\Browser\BrowserToolSet;
+use AskRex\Code\CodeChecks;
+use AskRex\Code\CodeMirror;
+use AskRex\Code\CodeToolSet;
 use AskRex\Engine\AgentLoop;
 use AskRex\Engine\AssistantException;
 use AskRex\Engine\AttachmentStore;
@@ -31,7 +36,7 @@ use AskRex\Support\Log;
  *
  * Routes: /v1/chat, /v1/chat/stop, /v1/conversations, /v1/conversation, /v1/conversation/rename,
  * /v1/conversation/delete, /v1/conversation/restore, /v1/attachment/upload, /v1/attachment, /v1/chat/result (also
- * /v1/app/result).
+ * /v1/app/result), /v1/browser/frame (the live view of the test browser).
  * Attachments are stored here (ai_attachments, per server and user); REX forwards uploads and downloads.
  */
 class ChatApi
@@ -88,6 +93,8 @@ class ChatApi
                 return [200, ['name' => $file['name'], 'kind' => $file['kind'], 'mime' => $file['mime'],
                     'text' => $file['kind'] === 'text' ? (string) $file['text'] : null,
                     'data' => $file['kind'] === 'text' ? null : base64_encode((string) $file['content'])]];
+            case '/v1/browser/frame':
+                return $this->browserFrame((string) $server['id'], $userId, $data);
             case '/v1/chat/stop':
                 StopSignal::request((string) $server['id'], $userId, (string) ($data['request_id'] ?? ''));
                 return [200, ['stopped' => true]];
@@ -247,7 +254,10 @@ class ChatApi
             $attachments->attach(array_map('intval', array_column($files, 'id')), $conversationId);
             $doorUrl = $source === 'app' ? (string) $server['app_door_url'] : (string) $server['backoffice_door_url'];
             $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)), $conversationId);
-            $system = (array) ($door->initialize()['rex']['systemBlocks'] ?? []);
+            $rex = (array) ($door->initialize()['rex'] ?? []);
+            $system = (array) ($rex['systemBlocks'] ?? []);
+            $capabilities = (array) ($rex['capabilities'] ?? []);
+            $browser = !empty($data['browser']) && ($capabilities['browser_tests'] ?? false) === true && $this->config->get('browser.enabled') === true;
             $turns = (int) ($this->config->get('ai.max_tool_turns') ?: 8);
             // Seconds after which no more tools are offered, so the answer comes in time.
             $budget = (int) ($this->config->get('ai.time_budget') ?: 150);
@@ -255,7 +265,18 @@ class ChatApi
                 // A code review or a diagnosis needs many steps (ticket, changes, diffs per file, logs, searches).
                 [$turns, $budget] = [max(25, $turns), max(240, $budget)];
             }
-            $tools = new BrainToolSet($this->withKnowledge(new DoorToolSet($door, ($server['environment'] ?? 'production') === 'production')), $attachments, $userId);
+            if ($browser) {
+                // Testing in a browser: a step is often several actions and a screenshot.
+                [$turns, $budget] = [max(60, $turns), max(420, $budget)];
+                BrowserToolSet::clearFeed((string) $server['id'], $userId);
+            }
+            $tools = $this->withKnowledge(new DoorToolSet($door, ($server['environment'] ?? 'production') === 'production'));
+            $tools = $this->withCode($tools, ($capabilities['code_review'] ?? false) === true);
+            if ($browser) {
+                $tools = new BrowserToolSet($tools, $door, $this->runner(), $attachments, (string) $server['id'], $userId,
+                    (array) ($this->config->get('browser.allowed_origins') ?: []), true);
+            }
+            $tools = new BrainToolSet($tools, $attachments, $userId);
             // REX's instructions describe every tool REX has; the door offers this user only some of them.
             $system[] = ['type' => 'text', 'text' => 'Tools in this chat: ' . implode(', ', array_column($tools->definitions(), 'name'))
                 . '. The instructions above may mention other tools (for example AI visit verification, test data or other'
@@ -375,6 +396,40 @@ class ChatApi
         }
         $expected = hash_hmac('sha256', $timestamp . "\n" . $body, (string) $server['secret']);
         return hash_equals($expected, $signature) ? $server : null;
+    }
+
+    /**
+     * The code tools run on the brain's mirror of the repositories (code.repos), when the door allows code review for
+     * this user (initialize: rex.capabilities.code_review). They replace the door's code tools of older doors.
+     */
+    private function withCode(ToolSetInterface $inner, bool $allowed): ToolSetInterface
+    {
+        if (empty($this->config->get('code.repos'))) {
+            return $inner;
+        }
+        $mirror = new CodeMirror($this->config);
+        return new CodeToolSet($inner, $mirror, new CodeChecks($mirror, $this->config), $allowed);
+    }
+
+    private function runner(): BrowserRunner
+    {
+        return new BrowserRunner((string) $this->config->get('browser.runner_url'), (string) $this->config->get('browser.runner_secret'));
+    }
+
+    /**
+     * The live view of the user's test browser: the action lines after $since and the latest frame after $after.
+     *
+     * @param array<string, mixed> $data
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function browserFrame(string $serverId, int $userId, array $data): array
+    {
+        if ($this->config->get('browser.enabled') !== true) {
+            return [404, ['error' => 'The test browser is not available.']];
+        }
+        $live = BrowserToolSet::live($this->runner(), $serverId, $userId, (int) ($data['after'] ?? 0), (int) ($data['since'] ?? 0));
+        $frame = $live['frame'] === null ? null : ['no' => $live['frame']['no'], 'jpeg' => base64_encode($live['frame']['jpeg'])];
+        return [200, ['feed' => $live['feed'], 'frame' => $frame]];
     }
 
     /** The knowledge tools run on the brain's shared knowledge base when it is switched on (knowledge.enabled). */

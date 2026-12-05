@@ -48,8 +48,29 @@ Response:
     "protocolVersion": "2025-06-18",
     "serverInfo": { "name": "rex-door", "version": "<REX release>" },
     "capabilities": { "tools": {} },
-    "rex": { "serverId": "client-acme-prod", "ctx": "backoffice", "locale": "en" } } }
+    "rex": { "serverId": "client-acme-prod", "ctx": "backoffice", "locale": "en",
+             "systemBlocks": [ ... ],
+             "capabilities": { "code_review": true, "browser_tests": false } } } }
 ```
+
+`rex.capabilities` (phase 5, backoffice door) says which brain-side tools this user may get:
+
+- `code_review`: the code tools run in the brain on its mirror of the repositories (`search_code`, `read_code`,
+  `find_implementation`, `find_code_changes`, `get_code_diff`, `run_code_checks`). The door no longer offers them;
+  `column_usage` stays in the door (it needs the server's views).
+- `browser_tests`: Tester mode may use the brain's test browser (never in Diagnose mode, never on production servers).
+
+### `askrex/browserLogin` and `askrex/browserLogout` (phase 5)
+
+Only when `browser_tests` is true. `askrex/browserLogin` (no params) makes a "remember me" login of the server's
+browser-test user (`ai.browser_tests.user_id`), no password, and removes this user's previous one:
+
+```json
+{ "result": { "cookie": { "name": "_rexidx", "value": "<64 hex>" }, "base_url": "http://test.example" } }
+```
+
+The brain opens pages only of origins in its `browser.allowed_origins`. `askrex/browserLogout` with
+`{ "cookie": "<value>" }` ends that login (only the one made for this user); result `{ "ok": true|false }`.
 
 ### `tools/list`
 

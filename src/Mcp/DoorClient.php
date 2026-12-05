@@ -62,6 +62,20 @@ class DoorClient
     }
 
     /**
+     * A door method of Ask REX's own (askrex/browserLogin, askrex/browserLogout; docs/contracts/door-protocol.md).
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed> the result
+     */
+    public function request(string $method, array $params): array
+    {
+        if (strpos($method, 'askrex/') !== 0) {
+            throw new \InvalidArgumentException('Only askrex/ methods can be called this way.');
+        }
+        return $this->call($method, $params);
+    }
+
+    /**
      * One JSON-RPC call; throws DoorException for transport errors and JSON-RPC errors.
      *
      * @param array<string, mixed> $params

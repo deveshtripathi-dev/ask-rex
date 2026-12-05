@@ -106,4 +106,35 @@ return [
             'dimensions' => 256,
         ],
     ],
+
+    // Code tools (phase 5): search_code, read_code, find_implementation, find_code_changes, get_code_diff and
+    // run_code_checks run here on a mirror of the REX repositories, for users whose door says code_review. Set up with
+    // bin/code.php mirror (git clone --mirror, this machine's read-only git credentials); cron: bin/code.php fetch.
+    'code' => [
+        'mirror_dir' => '', // empty: storage/code
+        // name => clone URL, or ['url' => ..., 'path' => ...]; a path may also be an existing read-only checkout.
+        'repos' => [
+            // 'backoffice' => 'git@bitbucket.org:<team>/rex3-backoffice-v2.git',
+            // 'shared-library' => ..., 'app_api' => ..., 'web_app' => ...,
+        ],
+        'base_branch' => 'development_features',
+        'merge_branches' => ['testing'], // find_code_changes also says whether a ticket branch is merged into these
+        'fetch_on_request' => false, // true: fetch before a code question when the last fetch is older than stale_minutes
+        'stale_minutes' => 60, // older mirrors: the tools say the code may be behind
+        'checks' => [
+            'php_binary' => '', // empty: detected (PHP command line)
+            'autoload' => [], // repo => autoload files for PHPStan (sharper results), e.g. a checkout's vendor/autoload.php
+        ],
+    ],
+
+    // Test browser (phase 5): browser_open, browser_act, browser_screenshot, browser_close for Tester mode with
+    // "Test in browser", in one central runner (rex3-backoffice-v2/tools/browser-runner, started with RUNNER_SECRET,
+    // RUNNER_ALLOWED_ORIGINS and RUNNER_PORT). The door logs the runner in as its browser-test user (test servers only).
+    'browser' => [
+        'enabled' => false,
+        'runner_url' => 'http://127.0.0.1:8790',
+        'runner_secret' => '', // the runner's RUNNER_SECRET, at least 16 characters
+        // The test servers' backoffice addresses the browser may open (the runner checks its own list too).
+        'allowed_origins' => [],
+    ],
 ];
