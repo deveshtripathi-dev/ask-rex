@@ -48,10 +48,20 @@ Response:
     "protocolVersion": "2025-06-18",
     "serverInfo": { "name": "rex-door", "version": "<REX release>" },
     "capabilities": { "tools": {} },
-    "rex": { "serverId": "client-acme-prod", "ctx": "backoffice", "locale": "en",
-             "systemBlocks": [ ... ],
+    "rex": { "serverId": "client-acme-prod", "ctx": "backoffice",
+             "facts": { "backoffice_name": "Acme", "timezone": "Europe/Amsterdam",
+                        "user": { "id": 1042, "name": "Pat", "language": "en" },
+                        "sees_all_projects": false, "project_count": 12,
+                        "qa_mode": false, "code_review": true, "api_tools": false, "api_writes": false,
+                        "views": [ { "name": "v_visits", "columns": [ "visit_id", "..." ], "description": "..." } ],
+                        "diagnose_ticket": "" },
              "capabilities": { "code_review": true, "browser_tests": false } } } }
 ```
+
+`rex.facts` (backoffice door, phase 5) are the server's and the user's details the brain needs for the system prompt;
+the brain writes the prompt itself (`src/Prompt/BackofficePrompt.php`), so its wording is the same on every server.
+`views` are the views `run_sql` accepts on this server. `diagnose_ticket` is set in Diagnose mode. Older backoffice
+doors and the app door send their prompt as `rex.systemBlocks` instead; the brain uses it when there are no facts.
 
 `rex.capabilities` (phase 5, backoffice door) says which brain-side tools this user may get:
 
@@ -59,8 +69,8 @@ Response:
   `find_implementation`, `find_code_changes`, `get_code_diff`, `run_code_checks`). The door no longer offers them;
   `column_usage` stays in the door (it needs the server's views).
 - `browser_tests`: Tester mode may use the brain's test browser (never in Diagnose mode, never on production servers).
-  When the user switched "Test in browser" on, the brain sends `"_meta": { "askrex/browser": true }` in the
-  `initialize` params and the door adds REX's browser-testing instructions to `systemBlocks` (when `browser_tests`).
+  When the user switched "Test in browser" on, the brain adds its browser-testing instructions. It also sends
+  `"_meta": { "askrex/browser": true }` in the `initialize` params, for older doors that still send `systemBlocks`.
 
 ### `askrex/browserLogin` and `askrex/browserLogout` (phase 5)
 

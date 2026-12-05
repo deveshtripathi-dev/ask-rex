@@ -25,6 +25,7 @@ use AskRex\Knowledge\KnowledgeToolSet;
 use AskRex\Mcp\DoorClient;
 use AskRex\Mcp\DoorException;
 use AskRex\Mcp\DoorToolSet;
+use AskRex\Prompt\BackofficePrompt;
 use AskRex\Registry\ServerRegistry;
 use AskRex\Support\Config;
 use AskRex\Support\Log;
@@ -256,9 +257,12 @@ class ChatApi
             $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)), $conversationId);
             // With "Test in browser" the door adds REX's browser-testing instructions (when this user may use it).
             $rex = (array) ($door->initialize(!empty($data['browser']))['rex'] ?? []);
-            $system = (array) ($rex['systemBlocks'] ?? []);
             $capabilities = (array) ($rex['capabilities'] ?? []);
             $browser = !empty($data['browser']) && ($capabilities['browser_tests'] ?? false) === true && $this->config->get('browser.enabled') === true;
+            // The brain writes the backoffice prompt from the door's facts; older doors and the app door send their own.
+            $system = $source !== 'app' && is_array($rex['facts'] ?? null)
+                ? BackofficePrompt::blocks($rex['facts'], $browser)
+                : (array) ($rex['systemBlocks'] ?? []);
             $turns = (int) ($this->config->get('ai.max_tool_turns') ?: 8);
             // Seconds after which no more tools are offered, so the answer comes in time.
             $budget = (int) ($this->config->get('ai.time_budget') ?: 150);

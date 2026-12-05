@@ -3,8 +3,8 @@
 namespace AskRex\Browser;
 
 /**
- * Talks to the central browser runner (REX's tools/browser-runner: a headless Chromium, started next to the brain with
- * RUNNER_SECRET and RUNNER_ALLOWED_ORIGINS = the test servers' backoffice addresses). The same calls as REX's
+ * Talks to the central browser runner (tools/browser-runner of this repository: a headless Chromium, started next to
+ * the brain with RUNNER_SECRET and RUNNER_ALLOWED_ORIGINS = the test servers' backoffice addresses). The same calls as REX's
  * Qa\BrowserClient, which talked to a runner on each REX server.
  */
 class BrowserRunner

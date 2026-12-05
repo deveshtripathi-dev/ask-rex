@@ -1,0 +1,17 @@
+{
+  "name": "rex-browser-runner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Headless browser for Ask REX Tester mode (RD-391): lets the AI run a test plan in the backoffice like a tester.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "install-browser": "playwright install chromium"
+  },
+  "dependencies": {
+    "playwright": "1.55.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

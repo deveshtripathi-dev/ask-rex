@@ -33,9 +33,10 @@ class DoorClient
     }
 
     /**
-     * initialize: the door's instructions (REX's system prompt for this user) and server info.
+     * initialize: facts about the server and the user (rex.facts, for the brain's prompt), capabilities and server info;
+     * older doors and the app door send their own system prompt (rex.systemBlocks).
      *
-     * @param bool $browser "Test in browser" is on: the door adds REX's browser-testing instructions when it allows it
+     * @param bool $browser "Test in browser" is on (older doors then add their browser-testing instructions)
      * @return array<string, mixed>
      */
     public function initialize(bool $browser = false): array

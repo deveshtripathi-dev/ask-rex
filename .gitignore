@@ -5,3 +5,4 @@
 .env
 *.log
 /storage/
+/tools/browser-runner/node_modules/

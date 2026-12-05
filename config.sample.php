@@ -128,7 +128,7 @@ return [
     ],
 
     // Test browser (phase 5): browser_open, browser_act, browser_screenshot, browser_close for Tester mode with
-    // "Test in browser", in one central runner (rex3-backoffice-v2/tools/browser-runner, started with RUNNER_SECRET,
+    // "Test in browser", in one central runner (tools/browser-runner in this repository, started with RUNNER_SECRET,
     // RUNNER_ALLOWED_ORIGINS and RUNNER_PORT). The door logs the runner in as its browser-test user (test servers only).
     'browser' => [
         'enabled' => false,

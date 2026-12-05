@@ -42,6 +42,8 @@ checks it. See `docs/contracts/`.
 - `docs/setup/` - deploy runbook and setup scripts for REX servers (read-only database user).
 - `bin/` - command-line tools: `server.php` (server registry), `knowledge.php` (knowledge import, embeddings, search),
   `usage.php` (cost per server and provider), `code.php` (code mirror: clone, fetch, status, try the code tools).
+- `src/Prompt/` - the system prompt of backoffice questions, written from the door's facts (`rex.facts`).
+- `tools/browser-runner/` - the central test browser (Node and Playwright) for "Test in browser"; see its README.
 - `tests/golden/` - golden questions and their runner, the regression test for every phase.
 - `tests/knowledge/` - retrieval test of the knowledge search (keyword vs vector vs hybrid).
 
