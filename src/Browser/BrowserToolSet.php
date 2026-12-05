@@ -107,7 +107,19 @@ class BrowserToolSet implements ToolSetInterface
             'output' => ['note' => $note]];
     }
 
-    /** Starts the live feed of a new question (the chat shows it while waiting). */
+    /**
+     * The start of a browser question: an empty live feed, and in a new chat no browser of an earlier chat (the live
+     * view would show its last page until the model opens a new one). In the same chat the open browser stays.
+     */
+    public function begin(bool $newChat): void
+    {
+        if ($newChat) {
+            $this->close();
+        }
+        self::clearFeed($this->serverId, $this->userId);
+    }
+
+    /** An empty live feed (before and after each browser question, so the chat never shows another question's actions). */
     public static function clearFeed(string $serverId, int $userId): void
     {
         DB::table('ai_browser_sessions')->where('server_id', $serverId)->where('user_id', $userId)
@@ -128,9 +140,12 @@ class BrowserToolSet implements ToolSetInterface
         }
         $lines = (array) json_decode((string) $row->feed, true);
         $new = max(0, (int) $row->feed_n - $since);
+        // The runner numbers each browser's frames from 1; frame_base keeps the numbers the chat sees rising.
+        $base = (int) $row->frame_base;
+        $frame = $row->runner_session ? $runner->frame((string) $row->runner_session, max(0, $after - $base)) : null;
         return [
             'feed' => ['lines' => $new > 0 ? array_slice($lines, -min($new, count($lines))) : [], 'n' => (int) $row->feed_n],
-            'frame' => $row->runner_session ? $runner->frame((string) $row->runner_session, $after) : null,
+            'frame' => $frame === null ? null : ['no' => $base + $frame['no'], 'jpeg' => $frame['jpeg']],
         ];
     }
 
@@ -161,7 +176,9 @@ class BrowserToolSet implements ToolSetInterface
             $this->logout((string) $cookie['value']);
             throw $e;
         }
-        $this->save(['runner_session' => (string) ($page['id'] ?? ''), 'login' => (string) $cookie['value']]);
+        // Above every frame number of an earlier browser (milliseconds, room for 1000 frames per millisecond between opens).
+        $this->save(['runner_session' => (string) ($page['id'] ?? ''), 'login' => (string) $cookie['value'],
+            'frame_base' => (int) floor(microtime(true) * 1000) * 1000]);
         $this->feed('Opened ' . ($page['url'] ?? $path));
         return $page;
     }

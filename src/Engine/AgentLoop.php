@@ -30,6 +30,9 @@ class AgentLoop
     private $timeBudget;
     /** @var callable|null returns true when the user pressed Stop */
     private $stopCheck = null;
+    /** @var callable|null given the tools used so far, an instruction to go on instead of ending, or null */
+    private $nudge = null;
+    private const MAX_NUDGES = 2;
 
     /**
      * @param array<int, array<string, mixed>> $system the system prompt blocks (the app builds its own prompt)
@@ -58,6 +61,16 @@ class AgentLoop
     public function stopWhen(callable $check): void
     {
         $this->stopCheck = $check;
+    }
+
+    /**
+     * A check, called when the model ends its answer while tools are still allowed: given the names of the tools used
+     * in this answer, it returns an instruction to carry on (the model's text of that turn is dropped), or null to end.
+     * At most MAX_NUDGES times per answer. Used for browser tests, which models tend to stop halfway to ask.
+     */
+    public function nudgeWhen(callable $nudge): void
+    {
+        $this->nudge = $nudge;
     }
 
     private function stopRequested(): bool
@@ -92,6 +105,8 @@ class AgentLoop
         $started = time();
         $stopped = false;
         $response = (object) ['content' => [], 'stop_reason' => 'end_turn'];
+        $used = [];
+        $nudges = 0;
 
         for ($turn = 0;; $turn++) {
             if ($this->stopRequested()) {
@@ -99,6 +114,7 @@ class AgentLoop
                 break;
             }
             $allowTools = $turn < $this->maxToolTurns && time() - $started < $this->timeBudget;
+            $textsBefore = count($texts);
             $response = $this->client->createMessage($system, $definitions, $history, $allowTools);
             if (empty($texts) && self::isEmpty($response)) {
                 // Gemini sometimes answers with no text and no tool call at all; asking again usually works.
@@ -115,7 +131,17 @@ class AgentLoop
             }
 
             if ($response->stop_reason !== 'tool_use') {
-                break;
+                $note = $this->nudge !== null && $allowTools && $nudges < self::MAX_NUDGES ? ($this->nudge)($used) : null;
+                if ($note === null || $note === '') {
+                    break;
+                }
+                // Not done yet: drop this turn's text ("shall I continue?") and tell the model to go on.
+                $nudges++;
+                array_splice($texts, $textsBefore);
+                $nudgeContent = [['type' => 'text', 'text' => $note]];
+                $this->store->append($conversationId, $userId, 'user', $nudgeContent, null);
+                $history[] = ['role' => 'user', 'content' => $nudgeContent];
+                continue;
             }
             $results = [];
             foreach ($response->content as $block) {
@@ -130,6 +156,7 @@ class AgentLoop
                 }
                 $input = json_decode(json_encode($block->input), true) ?: [];
                 $result = $this->tools->execute($block->name, $input);
+                $used[] = $block->name;
                 // The door stores a proposal in REX and returns only its card (output.action); the brain never stores
                 // or runs one, and a raw proposal that reaches it anyway is dropped (no Confirm card without REX).
                 unset($result['output']['proposal']);

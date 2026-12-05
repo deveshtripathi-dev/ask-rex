@@ -35,11 +35,16 @@ class DoorClient
     /**
      * initialize: the door's instructions (REX's system prompt for this user) and server info.
      *
+     * @param bool $browser "Test in browser" is on: the door adds REX's browser-testing instructions when it allows it
      * @return array<string, mixed>
      */
-    public function initialize(): array
+    public function initialize(bool $browser = false): array
     {
-        return $this->call('initialize', ['protocolVersion' => '2025-06-18', 'clientInfo' => ['name' => 'ask-rex', 'version' => '1.0']]);
+        $params = ['protocolVersion' => '2025-06-18', 'clientInfo' => ['name' => 'ask-rex', 'version' => '1.0']];
+        if ($browser) {
+            $params['_meta'] = ['askrex/browser' => true];
+        }
+        return $this->call('initialize', $params);
     }
 
     /** @return array<int, array<string, mixed>> the tools this user may use on this server */

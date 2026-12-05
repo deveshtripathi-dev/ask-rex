@@ -254,7 +254,8 @@ class ChatApi
             $attachments->attach(array_map('intval', array_column($files, 'id')), $conversationId);
             $doorUrl = $source === 'app' ? (string) $server['app_door_url'] : (string) $server['backoffice_door_url'];
             $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)), $conversationId);
-            $rex = (array) ($door->initialize()['rex'] ?? []);
+            // With "Test in browser" the door adds REX's browser-testing instructions (when this user may use it).
+            $rex = (array) ($door->initialize(!empty($data['browser']))['rex'] ?? []);
             $system = (array) ($rex['systemBlocks'] ?? []);
             $capabilities = (array) ($rex['capabilities'] ?? []);
             $browser = !empty($data['browser']) && ($capabilities['browser_tests'] ?? false) === true && $this->config->get('browser.enabled') === true;
@@ -268,13 +269,21 @@ class ChatApi
             if ($browser) {
                 // Testing in a browser: a step is often several actions and a screenshot.
                 [$turns, $budget] = [max(60, $turns), max(420, $budget)];
-                BrowserToolSet::clearFeed((string) $server['id'], $userId);
             }
             $tools = $this->withKnowledge(new DoorToolSet($door, ($server['environment'] ?? 'production') === 'production'));
             $tools = $this->withCode($tools, ($capabilities['code_review'] ?? false) === true);
             if ($browser) {
-                $tools = new BrowserToolSet($tools, $door, $this->runner(), $attachments, (string) $server['id'], $userId,
-                    (array) ($this->config->get('browser.allowed_origins') ?: []), true);
+                $tools = new BrowserToolSet(
+                    $tools,
+                    $door,
+                    $this->runner(),
+                    $attachments,
+                    (string) $server['id'],
+                    $userId,
+                    (array) ($this->config->get('browser.allowed_origins') ?: []),
+                    true
+                );
+                $tools->begin((int) ($data['conversation_id'] ?? 0) <= 0);
             }
             $tools = new BrainToolSet($tools, $attachments, $userId);
             // REX's instructions describe every tool REX has; the door offers this user only some of them.
@@ -291,6 +300,9 @@ class ChatApi
                 $turns,
                 $budget
             );
+            if ($browser) {
+                $loop->nudgeWhen([self::class, 'browserNudge']);
+            }
             if (StopSignal::validId($requestId)) {
                 $serverId = (string) $server['id'];
                 $loop->stopWhen(function () use ($serverId, $userId, $requestId) {
@@ -302,6 +314,10 @@ class ChatApi
             } finally {
                 if (StopSignal::validId($requestId)) {
                     StopSignal::clear((string) $server['id'], $userId, $requestId);
+                }
+                if ($browser) {
+                    // The next question's live view starts empty, even before that question clears it.
+                    BrowserToolSet::clearFeed((string) $server['id'], $userId);
                 }
             }
             return [200, ['conversation_id' => $conversationId, 'message' => $answer]];
@@ -409,6 +425,34 @@ class ChatApi
         }
         $mirror = new CodeMirror($this->config);
         return new CodeToolSet($inner, $mirror, new CodeChecks($mirror, $this->config), $allowed);
+    }
+
+    /**
+     * "Test in browser" with a ticket's test plan: models tend to stop halfway and ask whether to go on. When the answer
+     * ends before results were recorded, or after recording without the closing report (get_test_plan after the last
+     * recorded result), the model is told to finish; not when it proposed test data or another change (a Confirm card:
+     * then it rightly waits for the user).
+     *
+     * @param string[] $used the tools used in this answer so far, in order
+     */
+    public static function browserNudge(array $used): ?string
+    {
+        $plan = in_array('save_test_plan', $used, true) || in_array('get_test_plan', $used, true);
+        $proposed = (bool) preg_grep('/^(propose_|start_qc_batch$|call_api$)/', $used);
+        if (!$plan || $proposed) {
+            return null;
+        }
+        $lastRecord = array_search('record_test_results', array_reverse($used, true), true);
+        $lastReport = array_search('get_test_plan', array_reverse($used, true), true);
+        if ($lastRecord !== false && $lastReport !== false && $lastReport > $lastRecord) {
+            return null;
+        }
+        return 'Do not stop to ask: Test in browser is ON, so carry out every remaining step of the test plan yourself in '
+            . 'the test browser now. After each step, take browser_screenshot when its result is on the screen and record it '
+            . 'with record_test_results: status (pass, fail, or blocked with the reason), performed (what you did with the '
+            . 'exact values), actual (what the screen showed) and the screenshot\'s attachment_id. Then close the browser '
+            . 'with browser_close, call get_test_plan and answer with the test report table (Step | Test performed (values) '
+            . '| Expected | Actual | Result | Screenshot) and the overall result.';
     }
 
     private function runner(): BrowserRunner

@@ -59,6 +59,8 @@ Response:
   `find_implementation`, `find_code_changes`, `get_code_diff`, `run_code_checks`). The door no longer offers them;
   `column_usage` stays in the door (it needs the server's views).
 - `browser_tests`: Tester mode may use the brain's test browser (never in Diagnose mode, never on production servers).
+  When the user switched "Test in browser" on, the brain sends `"_meta": { "askrex/browser": true }` in the
+  `initialize` params and the door adds REX's browser-testing instructions to `systemBlocks` (when `browser_tests`).
 
 ### `askrex/browserLogin` and `askrex/browserLogout` (phase 5)
 
