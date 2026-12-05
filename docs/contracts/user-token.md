@@ -78,7 +78,8 @@ Any failure returns JSON-RPC error `-32001` (see `door-protocol.md`) without det
 
 An earlier draft had a `confirm` token for running a proposed change through the door. It is not used: the door only
 stores proposals, and Confirm runs in REX in the user's own logged-in session (`door-protocol.md`, write tools). So no
-token, and nothing the brain can send, ever makes REX change data.
+token, and nothing the brain can send, ever changes REX business data (record tools write only Ask REX's own test and
+QC records, see `door-protocol.md`).
 
 ## Key handling
 

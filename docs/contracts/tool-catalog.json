@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-11-27T14:45:05+01:00",
+    "generated_at": "2026-12-05T16:00:31+01:00",
     "source": "rex3-backoffice-v2",
     "tools": [
         {
@@ -1128,7 +1128,7 @@
             "class": "ProposeJiraComment",
             "group": "qa",
             "runs_in": "brain",
-            "kind": "read",
+            "kind": "write",
             "qa_only": false,
             "description": "Propose posting a test report as a comment on a Jira ticket, after the tester asked for it. Shown as a card with a preview; it is posted only when the tester clicks Confirm. The report is markdown: headings, paragraphs, lists, tables, **bold** and `code` are kept.",
             "input_schema": {
@@ -1537,7 +1537,7 @@
             "class": "RecordQcFeedback",
             "group": "qc",
             "runs_in": "brain",
-            "kind": "read",
+            "kind": "record",
             "qa_only": false,
             "description": "Record the user's feedback on the AI verification of a visit when they say it was right, partly right or wrong (e.g. \"the photo does show the promotion\", \"good catch\"). Store their own words as the comment. Used to measure and improve AI verification.",
             "input_schema": {
@@ -1571,7 +1571,7 @@
             "class": "RecordTestResults",
             "group": "qa",
             "runs_in": "brain",
-            "kind": "read",
+            "kind": "record",
             "qa_only": false,
             "description": "Record test results in the current round of a ticket's saved test plan when the tester reports them. One call per status: the step numbers with that status, the note in the tester's words, and attachment_id of a screenshot the tester attached to this question (from its \"[Attached ... (attachment N)]\" line), so a developer can see it. E.g. \"steps 1-2 passed, 3 failed: X, 4 blocked\" is three calls. Recording a step again overwrites its result in this round.",
             "input_schema": {
@@ -1656,7 +1656,7 @@
             "class": "SaveTestPlan",
             "group": "qa",
             "runs_in": "brain",
-            "kind": "read",
+            "kind": "record",
             "qa_only": false,
             "description": "Save the test plan of a Jira ticket when the tester asks to save or keep it (e.g. after you wrote a plan): the steps in order as two lists of the same length, actions (what the tester does) and expected (what should happen). One plan per ticket; it outlives the chat, so the tester or a colleague can continue it later and retest. Without replace the steps are added after the existing ones; replace swaps all steps, only possible before any result was recorded.",
             "input_schema": {
@@ -1829,7 +1829,7 @@
             "class": "StartQcBatch",
             "group": "qc",
             "runs_in": "door",
-            "kind": "read",
+            "kind": "write",
             "qa_only": false,
             "description": "Propose verifying many visits of a project with AI in the background, when the user asks (e.g. \"verify all open visits of last week\"). kind verify: visits by QC status (default open) not verified yet. kind benchmark: visits reviewers already approved or rejected (half of each where possible), to measure how often the AI agrees; report it later with qc_ai_accuracy (batch_id). Shown as a card with the number of visits and the estimated cost; it starts on Confirm and runs a few visits per minute. For 1-3 visits use verify_visit instead.",
             "input_schema": {
@@ -1885,7 +1885,7 @@
             "class": "StartTestRound",
             "group": "qa",
             "runs_in": "brain",
-            "kind": "read",
+            "kind": "record",
             "qa_only": false,
             "description": "Start the next test round of a saved test plan when the tester retests a ticket (e.g. after a fix came back). Earlier rounds keep their results. Then show the steps that failed or were blocked in the previous round first.",
             "input_schema": {
@@ -3881,8 +3881,9 @@
     ],
     "summary": {
         "tools": 51,
-        "tools_in_door_read": 21,
-        "tools_in_door_write": 6,
+        "tools_in_door_read": 20,
+        "tools_in_door_write": 7,
+        "tools_record": 4,
         "tools_in_brain": 24,
         "actions": 42,
         "incomplete": [

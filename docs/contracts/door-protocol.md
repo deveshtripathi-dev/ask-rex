@@ -68,8 +68,10 @@ allowlisted test servers; write tools only propose, see below).
       "annotations": { "readOnlyHint": true, "kind": "read" } } ] } }
 ```
 
-`annotations.kind` is `read`, `write` (phase 4: proposes a change that needs Confirm) or `qa` (test servers only). The
-full list per REX release is in `tool-catalog.json`, generated from REX's own tool and action registries.
+`annotations.kind` is `read`, `write` (proposes a change that needs Confirm in REX, see below) or `record` (writes at
+once, but only Ask REX's own records in REX: test plans, test rounds and results, feedback on AI QC verdicts; never
+business data). Tools for test servers only (test data) are offered only where REX's QA mode is on. The full list per
+REX release is in `tool-catalog.json`, generated from REX's own tool and action registries.
 
 ### `tools/call`
 
