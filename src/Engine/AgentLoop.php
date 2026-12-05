@@ -130,9 +130,9 @@ class AgentLoop
                 }
                 $input = json_decode(json_encode($block->input), true) ?: [];
                 $result = $this->tools->execute($block->name, $input);
-                if (isset($result['output']['proposal'])) {
-                    $result['output']['action'] = $this->storeProposal($conversationId, $result['output']['proposal']);
-                }
+                // The door stores a proposal in REX and returns only its card (output.action); the brain never stores
+                // or runs one, and a raw proposal that reaches it anyway is dropped (no Confirm card without REX).
+                unset($result['output']['proposal']);
                 $results[] = [
                     'type' => 'tool_result',
                     'tool_use_id' => $block->id,
@@ -169,23 +169,6 @@ class AgentLoop
             }
         }
         return $response->stop_reason !== 'tool_use';
-    }
-
-    /**
-     * Stores a proposed write action as pending; the panel shows it as a card with Confirm / Cancel.
-     *
-     * @param array{action: string, payload: array, title: string, summary: string[], warnings?: string[]} $proposal
-     * @return array{id: int, title: string, summary: string[], warnings: string[]}
-     */
-    private function storeProposal(int $conversationId, array $proposal): array
-    {
-        $id = (new ActionStore())->create($conversationId, $this->scope->userId(), $proposal['action'], $proposal['payload']);
-        return [
-            'id' => $id,
-            'title' => $proposal['title'],
-            'summary' => $proposal['summary'],
-            'warnings' => $proposal['warnings'] ?? [],
-        ];
     }
 
     /**

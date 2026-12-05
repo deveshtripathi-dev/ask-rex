@@ -15,8 +15,8 @@ interface ToolSetInterface
     public function definitions(): array;
 
     /**
-     * Runs one tool the model asked for. A tool may return output for the chat panel (rows, link, photos) and a
-     * proposal (action, payload, title, summary, warnings) that AgentLoop stores as a Confirm card.
+     * Runs one tool the model asked for. A tool may return output for the chat panel (rows, link, photos) and the
+     * Confirm card of a proposal its door stored in REX (action: id, title, summary, warnings).
      *
      * @param array<string, mixed> $input
      * @return array{content: string, is_error: bool, output?: array<string, mixed>}

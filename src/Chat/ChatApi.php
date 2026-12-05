@@ -70,6 +70,8 @@ class ChatApi
                 return $this->chat($server, $store, $userId, $source, $data, (string) ($headers['authorization'] ?? ''));
             case '/v1/app/result':
                 return $this->appResult($store, new AppRequests((string) $server['id']), $userId, (string) ($data['request_id'] ?? ''));
+            case '/v1/action/result':
+                return $this->actionResult($store, $userId, $source, $data);
             case '/v1/attachment/upload':
                 return $this->upload((string) $server['id'], $userId, $data);
             case '/v1/attachment':
@@ -129,6 +131,53 @@ class ChatApi
     }
 
     /**
+     * The outcome of an action the user confirmed or cancelled in REX (REX ran it in the user's own session): added to
+     * the conversation, so the model knows the created ids in the next question and the panel shows it after a reload.
+     * Accepted only for a conversation of this user that shows the card of this action, so an action of a conversation
+     * still stored in REX (from before the switch) can never land in a brain conversation with the same id.
+     *
+     * @param array<string, mixed> $data conversation_id, action_id, action, text, links, tables
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function actionResult(ConversationStore $store, int $userId, string $source, array $data): array
+    {
+        $conversationId = (int) ($data['conversation_id'] ?? 0);
+        $actionId = (int) ($data['action_id'] ?? 0);
+        $action = (string) ($data['action'] ?? '');
+        $text = (string) ($data['text'] ?? '');
+        if ($actionId <= 0 || $text === '' || !preg_match('/^[a-z0-9_:.-]{1,100}$/i', $action)) {
+            return [400, ['error' => 'Invalid request.']];
+        }
+        if (!$store->belongsTo($conversationId, $userId, $source) || !self::showsCard($store->displayMessages($conversationId), $actionId)) {
+            return [404, ['error' => 'Conversation not found.']];
+        }
+        $tables = array_values(array_filter((array) ($data['tables'] ?? []), 'is_array'));
+        $links = array_values(array_filter((array) ($data['links'] ?? []), 'is_array'));
+        $display = ['role' => 'assistant', 'text' => $text, 'links' => $links, 'tables' => $tables];
+        $note = "[Action #$actionId ($action) result]\n" . $text;
+        foreach ($tables as $table) {
+            $note .= "\n" . ($table['title'] ?? 'Table') . ': ' . json_encode(['columns' => $table['columns'] ?? [], 'rows' => $table['rows'] ?? []]);
+        }
+        $messageId = $store->append($conversationId, $userId, 'user', [['type' => 'text', 'text' => $note]], $display);
+        return [200, ['message' => ['id' => $messageId] + $display]];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $messages
+     */
+    private static function showsCard(array $messages, int $actionId): bool
+    {
+        foreach ($messages as $message) {
+            foreach ((array) ($message['actions'] ?? []) as $card) {
+                if ((int) ($card['id'] ?? 0) === $actionId) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * The stored outcome of a field app question: status running, done (with the answer) or failed (with the error).
      *
      * @return array{0: int, 1: array<string, mixed>}
@@ -183,7 +232,7 @@ class ChatApi
             $files = $attachments->forQuestion($userId, (array) ($data['attachment_ids'] ?? []), $conversationId);
             $attachments->attach(array_map('intval', array_column($files, 'id')), $conversationId);
             $doorUrl = $source === 'app' ? (string) $server['app_door_url'] : (string) $server['backoffice_door_url'];
-            $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)));
+            $door = new DoorClient($doorUrl, (string) $server['id'], (string) $server['secret'], $token, $requestId ?: bin2hex(random_bytes(8)), $conversationId);
             $system = (array) ($door->initialize()['rex']['systemBlocks'] ?? []);
             $turns = (int) ($this->config->get('ai.max_tool_turns') ?: 8);
             // Seconds after which no more tools are offered, so the answer comes in time.
@@ -193,11 +242,11 @@ class ChatApi
                 [$turns, $budget] = [max(25, $turns), max(240, $budget)];
             }
             $tools = new BrainToolSet($this->withKnowledge(new DoorToolSet($door)), $attachments, $userId);
-            // REX's instructions describe every tool REX has; the door offers this user only some of them (phase 1: reads).
+            // REX's instructions describe every tool REX has; the door offers this user only some of them.
             $system[] = ['type' => 'text', 'text' => 'Tools in this chat: ' . implode(', ', array_column($tools->definitions(), 'name'))
-                . '. The instructions above may mention other tools (for example AI visit verification, proposals or Confirm'
-                . ' cards): those are not available in this chat, so never call them; if the user needs one, say it is not'
-                . ' available here yet.'];
+                . '. The instructions above may mention other tools (for example AI visit verification, test data or other'
+                . ' proposals): a tool that is not in this list is not available in this chat, so never call it; if the user'
+                . ' needs one, say it is not available here yet.'];
             $loop = new AgentLoop(
                 new RequestScope($userId),
                 Models::client($this->config, $provider),

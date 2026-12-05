@@ -33,9 +33,9 @@ Payload (claims):
 | `aud` | string | Always `ask-rex-door` |
 | `iat` | int | Issued at, Unix seconds |
 | `exp` | int | Expiry, Unix seconds; `iat + 300` (5 minutes) |
-| `jti` | string | Random id (16 bytes, hex); used for one-use Confirm tokens in phase 4 |
+| `jti` | string | Random id (16 bytes, hex), for the logs |
 | `ctx` | string | `backoffice` or `app`: which door and which tool set |
-| `typ` | string | `user` for question tokens; `confirm` for Confirm tokens (phase 4) |
+| `typ` | string | Always `user` (there are no Confirm tokens, see below) |
 
 Example payload:
 
@@ -69,14 +69,14 @@ right that is taken away works at once.
 4. `iat` is not in the future (beyond skew) and `exp` has not passed.
 5. `sub` is an active REX user; the user's rights include the Ask REX right of that door
    (`backoffice-ai-assistant` or `rex-app-ai-assistant`) and not only `readonly` where the tool needs more.
-6. For `typ` = `confirm` (phase 4): `jti` was not used before (stored until `exp`).
 
 Any failure returns JSON-RPC error `-32001` (see `door-protocol.md`) without details on which check failed.
 
-## Confirm tokens (phase 4, for reference)
+## No Confirm tokens (phase 4)
 
-A change shown on a card is confirmed with a separate token: `typ` = `confirm`, a 2-minute lifetime, one use only (`jti`),
-and an extra claim `act` with the id of the stored proposal in REX. Only REX creates it, when the user clicks Confirm.
+An earlier draft had a `confirm` token for running a proposed change through the door. It is not used: the door only
+stores proposals, and Confirm runs in REX in the user's own logged-in session (`door-protocol.md`, write tools). So no
+token, and nothing the brain can send, ever makes REX change data.
 
 ## Key handling
 

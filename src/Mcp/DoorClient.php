@@ -15,15 +15,21 @@ class DoorClient
     private string $secret;
     private string $userToken;
     private string $requestId;
+    private int $conversationId;
     private int $nextId = 1;
 
-    public function __construct(string $url, string $serverId, string $secret, string $userToken, string $requestId)
+    /**
+     * @param int $conversationId the brain's conversation of this question: the door stores a proposal with it, and
+     *                            REX reports the result of its Confirm there
+     */
+    public function __construct(string $url, string $serverId, string $secret, string $userToken, string $requestId, int $conversationId = 0)
     {
         $this->url = $url;
         $this->serverId = $serverId;
         $this->secret = $secret;
         $this->userToken = $userToken;
         $this->requestId = $requestId;
+        $this->conversationId = $conversationId;
     }
 
     /**
@@ -48,7 +54,11 @@ class DoorClient
      */
     public function callTool(string $name, array $arguments): array
     {
-        return $this->call('tools/call', ['name' => $name, 'arguments' => (object) $arguments]);
+        $params = ['name' => $name, 'arguments' => (object) $arguments];
+        if ($this->conversationId > 0) {
+            $params['_meta'] = ['askrex/conversationId' => $this->conversationId];
+        }
+        return $this->call('tools/call', $params);
     }
 
     /**

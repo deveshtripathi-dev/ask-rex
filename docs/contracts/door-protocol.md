@@ -54,7 +54,7 @@ Response:
 ### `tools/list`
 
 Returns the tools this user may use on this server right now (rights, server switches such as test-data tools only on
-allowlisted test servers, phase 1 read-only).
+allowlisted test servers; write tools only propose, see below).
 
 ```json
 { "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
@@ -89,6 +89,37 @@ Success:
 
 A tool that refuses (wrong input, out of scope) answers with `isError: true` and the reason in `content[0].text`, so the
 model can correct itself; that is not a JSON-RPC error.
+
+### Write tools (phase 4): propose, never change
+
+A `write` tool only proposes. The brain sends the id of its conversation in `params._meta`:
+
+```json
+{ "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+  "params": { "name": "propose_action", "arguments": { "action": "save_gallery_tag", "params": { "...": {} } },
+              "_meta": { "askrex/conversationId": 812 } } }
+```
+
+Without it the door refuses with `-32602`. The door checks the proposal with the user's rights (the action's preview),
+stores it in REX's `ai_actions` (status `pending`, with that conversation id) and returns only the card, never the payload:
+
+```json
+"structuredContent": { "action": { "id": 431, "title": "...", "summary": ["..."], "warnings": [] } }
+```
+
+The brain shows the card; it cannot run it. Confirm and Cancel go to REX in the user's own session
+(`/assistant/action/{id}/confirm|cancel`), which checks the rights and the preview again and runs the action with
+today's code. REX then posts the outcome to the brain, signed like every REX → brain request:
+
+```
+POST /v1/action/result   { "conversation_id": 812, "action_id": 431, "action": "do:save_gallery_tag",
+                           "text": "...", "links": [...], "tables": [...] }
+→ 200 { "message": { "id": ..., "role": "assistant", "text": "...", "links": [...], "tables": [...] } }
+```
+
+The brain adds it to the conversation (so the model knows the created ids) only when the conversation belongs to the
+user and shows the card of that action; otherwise `404`, and REX stores the result in its own conversation (an action
+proposed before the switch to the brain). A proposal does not expire, as in REX today.
 
 ## Errors (JSON-RPC `error`)
 

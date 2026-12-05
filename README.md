@@ -10,7 +10,7 @@ See the architecture document "Ask REX on MCP: Architecture and Plan" for the fu
 | Part | Where | What |
 | --- | --- | --- |
 | Brain | This repository, one central deployment | Agent loop, model clients and router, prompts, conversations, attachments, usage and budget, knowledge base (Jira sync, vector search), `ai_*` tables, MCP client |
-| Door | Inside REX on every server (`rex3-backoffice-v2`, `app_api`) | Rights and scope, scoped views, read-only database access, read tools; later the actions behind a Confirm |
+| Door | Inside REX on every server (`rex3-backoffice-v2`, `app_api`) | Rights and scope, scoped views, read-only database access, read tools, and write tools that only propose (Confirm runs in REX) |
 | Screens | Inside REX on every server | Backoffice chat and panel, the app's Ask REX screen; they reach the brain through a small REX proxy |
 
 The brain never holds a REX database login. REX signs a short-lived user token; the brain only forwards it and the door
@@ -23,7 +23,7 @@ checks it. See `docs/contracts/`.
 2. Knowledge on vectors (hybrid full-text and vector search; embeddings stored in MySQL 8, similarity computed in the
    brain, since MySQL 9 Community has no vector search).
 3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model.
-4. Actions through the door, with a one-time Confirm token.
+4. Actions through the door: the door stores the proposal in REX, Confirm runs in REX (backoffice done; app next).
 5. Rollout to all servers and removal of the old in-process Ask REX code.
 
 ## Layout
