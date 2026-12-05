@@ -14,7 +14,7 @@ namespace AskRex\Engine;
 class ModelRouter
 {
     /** Task types a rule can name; anything else uses the rule "default". */
-    public const TASKS = ['assistant', 'developer', 'tester', 'qc', 'app', 'knowledge'];
+    public const TASKS = ['assistant', 'setup', 'qc', 'tester', 'api', 'developer', 'diagnose', 'app', 'knowledge'];
 
     /** Providers on our own infrastructure: allowed by "own" in a server's allowed_providers (no data leaves). */
     public const OWN = ['own', 'ollama', 'demo'];

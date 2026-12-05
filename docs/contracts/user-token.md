@@ -36,6 +36,8 @@ Payload (claims):
 | `jti` | string | Random id (16 bytes, hex), for the logs |
 | `ctx` | string | `backoffice` or `app`: which door and which tool set |
 | `typ` | string | Always `user` (there are no Confirm tokens, see below) |
+| `mode` | string | Optional. `diagnose`: the door works in Diagnose mode (see `door-protocol.md`, Diagnose mode) |
+| `tkt` | string | With `mode` = `diagnose`: the Jira ticket key (e.g. `RD-391`), logged with every tool call |
 
 Example payload:
 
@@ -71,6 +73,8 @@ right that is taken away works at once.
 4. `iat` is not in the future (beyond skew) and `exp` has not passed.
 5. `sub` is an active REX user; the user's rights include the Ask REX right of that door
    (`backoffice-ai-assistant` or `rex-app-ai-assistant`) and not only `readonly` where the tool needs more.
+
+6. With `mode` = `diagnose`: the user has `backoffice-ai-diagnose` and `tkt` is a Jira ticket key.
 
 Any failure returns JSON-RPC error `-32001` (see `door-protocol.md`) without details on which check failed.
 

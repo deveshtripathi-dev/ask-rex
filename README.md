@@ -25,7 +25,11 @@ checks it. See `docs/contracts/`.
 3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model (provider `own`, any OpenAI-compatible
    server such as vLLM), rules per task type, the client's allowed providers, fallback, cost per provider. Built; the
    GPU pilot and the rules per task type wait for decisions.
-4. Actions through the door: the door stores the proposal in REX, Confirm runs in REX (backoffice and app).
+4. Actions through the door: the door stores the proposal in REX, Confirm runs in REX (backoffice and app). Also:
+   exports (run or schedule an earlier export; REX makes the file, the user downloads it from REX), push
+   notifications and news (the card shows the text and the recipients), test-data tools hidden on production
+   servers, router rules per task type, and Diagnose mode (read only, personal data masked, logged per ticket).
+   Security checks of a door: `tests/security/door-security.php` (development and test servers only).
 5. Rollout to all servers and removal of the old in-process Ask REX code.
 
 ## Layout

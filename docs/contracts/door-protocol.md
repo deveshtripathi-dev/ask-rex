@@ -123,6 +123,23 @@ The brain adds it to the conversation (so the model knows the created ids) only 
 user and shows the card of that action; otherwise `404`, and REX stores the result in its own conversation (an action
 proposed before the switch to the brain). A proposal does not expire, as in REX today.
 
+## Diagnose mode (backoffice door)
+
+A developer looks into a ticket on a REX server. REX puts `mode` = `diagnose` and the ticket key `tkt` in the user
+token it signs (only for users with `backoffice-ai-diagnose`, and only with a ticket key), so the door, not the brain,
+enforces the mode:
+
+- `tools/list` offers only read tools: the data, setup, knowledge, Jira and code read tools, plus
+  `diagnose_code_version`, `diagnose_error_log`, `diagnose_audit_log` and `diagnose_unmask`. No write, record, test
+  data, browser or API tools; calling one returns `-32002`.
+- Every result is masked: emails, phone numbers, addresses, names of people and free text (answers, comments) become
+  `[email]`, `[phone]`, `[address]`, `[name]`, `[text, N chars]`. Ids, dates, statuses and settings stay. Audit log
+  values (JSON) are masked by their own keys.
+- `diagnose_unmask` returns one value of a `v_*` view unmasked, with a reason of at least a sentence.
+- Every tool call is a row in `ai_diagnose_log` on the REX server: user, ticket, conversation, tool, input, outcome,
+  number of masked values, and the reason of an unmask.
+- The brain routes Diagnose as task type `diagnose` and gives it the step budget of Developer mode.
+
 ## Errors (JSON-RPC `error`)
 
 | Code | Meaning |

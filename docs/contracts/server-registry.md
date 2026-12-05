@@ -20,8 +20,8 @@ which models that client allows, and whether the server is switched on.
 
 ## Which model answers (model router)
 
-For every question the brain takes the providers that `ai.router.rules` lists for the task type (`app`, `assistant`,
-`developer`, `tester`, `qc`, `knowledge`, else `default`), in order, and keeps those that are configured in the brain
+For every question the brain takes the providers that `ai.router.rules` lists for the task type (`app` for the field app, else
+the backoffice chat mode: `assistant`, `setup`, `qc`, `tester`, `api`, `developer`, `diagnose`; else `default`), in order, and keeps those that are configured in the brain
 and allowed by the server's `allowed_providers`. The first one answers. If it is not available (not reachable, out of
 quota or credit, overloaded) on the first model call of a new conversation, the next one answers and the conversation
 switches to it. A stored conversation is always continued by the provider that wrote it; when that provider is no longer

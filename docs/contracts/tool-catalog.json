@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-05T16:00:31+01:00",
+    "generated_at": "2026-12-05T17:42:35+01:00",
     "source": "rex3-backoffice-v2",
     "tools": [
         {
@@ -1930,9 +1930,253 @@
                 ]
             },
             "note": null
+        },
+        {
+            "name": "diagnose_code_version",
+            "class": "Diagnose\\DiagnoseTools",
+            "group": "diagnose",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "The code deployed on this REX server: version, git branch and commit of the backoffice and the shared library, and when they were last updated.",
+            "input_schema": {
+                "type": "object",
+                "properties": {}
+            },
+            "note": "Diagnose mode only (user token claim mode = diagnose, right backoffice-ai-diagnose)."
+        },
+        {
+            "name": "diagnose_error_log",
+            "class": "Diagnose\\DiagnoseTools",
+            "group": "diagnose",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "The last lines (max 200) of this server's PHP error log, optionally only lines containing a text. Personal data is masked.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "contains": {
+                        "type": "string",
+                        "description": "Only lines with this text (e.g. a class or error)."
+                    },
+                    "lines": {
+                        "type": "integer",
+                        "description": "How many lines, default 50."
+                    }
+                }
+            },
+            "note": "Diagnose mode only (user token claim mode = diagnose, right backoffice-ai-diagnose)."
+        },
+        {
+            "name": "diagnose_audit_log",
+            "class": "Diagnose\\DiagnoseTools",
+            "group": "diagnose",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Audit log (user_activity_logs): who changed what and when, with old and new values (masked). Filter by project_id (DB checklist), user_id, entity_id, action_type and dates.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {
+                        "type": "integer"
+                    },
+                    "user_id": {
+                        "type": "integer"
+                    },
+                    "entity_id": {
+                        "type": "integer"
+                    },
+                    "action_type": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD"
+                    },
+                    "until": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD"
+                    }
+                }
+            },
+            "note": "Diagnose mode only (user token claim mode = diagnose, right backoffice-ai-diagnose)."
+        },
+        {
+            "name": "diagnose_unmask",
+            "class": "Diagnose\\DiagnoseTools",
+            "group": "diagnose",
+            "runs_in": "door",
+            "kind": "read",
+            "qa_only": false,
+            "description": "Read one masked value unmasked, only when the ticket cannot be solved without it. Needs a reason; the value, the reason and the ticket are logged.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "view": {
+                        "type": "string",
+                        "description": "The v_* view, e.g. v_users."
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "column": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Why the ticket needs this value."
+                    }
+                },
+                "required": [
+                    "view",
+                    "id",
+                    "column",
+                    "reason"
+                ]
+            },
+            "note": "Diagnose mode only (user token claim mode = diagnose, right backoffice-ai-diagnose)."
         }
     ],
     "actions": [
+        {
+            "name": "create_news",
+            "class": "Communication\\CreateNews",
+            "area": "communication",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-business-administration"
+            ],
+            "description": "Create a news item for the field app: header, intro, text (and/or a link), for chosen clients, user roles, projects (DB checklists), campaigns (DB projects) and/or teams, published now (or from a date) for 30 days unless dates are given, or saved as a draft (publish = false). Field users see a published item at once. E.g. \"post news for team North: new planogram from Monday\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "header": {
+                        "type": "string",
+                        "description": "Title shown in the app."
+                    },
+                    "intro": {
+                        "type": "string",
+                        "description": "Short intro line."
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The text (simple HTML allowed: p, b, i, ul, li, a)."
+                    },
+                    "url": {
+                        "type": "string",
+                        "description": "Optional https link."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Internal name on the News screen; default the header."
+                    },
+                    "publish": {
+                        "type": "boolean",
+                        "description": "true (default) = published; false = draft."
+                    },
+                    "from": {
+                        "type": "string",
+                        "description": "Publish from (YYYY-MM-DD), default today."
+                    },
+                    "until": {
+                        "type": "string",
+                        "description": "Publish until (YYYY-MM-DD), default 30 days later."
+                    },
+                    "pinned_to_home": {
+                        "type": "boolean"
+                    },
+                    "client_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "role_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "campaign_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "team_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "everyone": {
+                        "type": "boolean",
+                        "description": "No targets: every field user (only for users who see all projects)."
+                    }
+                },
+                "required": [
+                    "header"
+                ]
+            }
+        },
+        {
+            "name": "send_push_notification",
+            "class": "Communication\\SendPushNotification",
+            "area": "communication",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-business-administration-push-notifications"
+            ],
+            "description": "Send a push notification (subject and message) to the phones of field users: chosen users (user_ids), teams (team_ids) and/or the users of projects (project_ids, the users assigned to the project). It cannot be taken back. At most 500 users. E.g. \"send a push to team North: the store visits start at 9 tomorrow\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "subject": {
+                        "type": "string",
+                        "description": "Title of the notification, max 100 characters."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Text, max 1000 characters, plain text."
+                    },
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Users by id."
+                    },
+                    "team_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Teams (users_teams) by id: all their users."
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "description": "Projects (DB checklists) by id: the users assigned to them."
+                    }
+                },
+                "required": [
+                    "subject",
+                    "message"
+                ]
+            }
+        },
         {
             "name": "set_expense_claim_status",
             "class": "Expenses\\SetExpenseClaimStatus",
@@ -2012,6 +2256,99 @@
                 "required": [
                     "pay_ids",
                     "status"
+                ]
+            }
+        },
+        {
+            "name": "run_export",
+            "class": "Exports\\RunExport",
+            "area": "exports",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-export"
+            ],
+            "description": "Run one of your earlier exports again now (same type, filters and columns, today's data); the file is made by REX and downloaded from REX. Without export_batch_id the answer lists your last exports. E.g. \"run my visits export again\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "export_batch_id": {
+                        "type": "integer",
+                        "description": "The earlier export (export_batch.id)."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the new export; default the earlier name."
+                    }
+                },
+                "required": [
+                    "export_batch_id"
+                ]
+            }
+        },
+        {
+            "name": "schedule_export",
+            "class": "Exports\\ScheduleExport",
+            "area": "exports",
+            "runs_in": "door",
+            "kind": "write",
+            "rights": [
+                "backoffice-export"
+            ],
+            "description": "Schedule one of your earlier exports (same type, filters and columns) at a date and time, once or repeating daily, weekly (on chosen days) or monthly until an end date (at most a month ahead, three for monthly), optionally mailed to you. Edit or cancel it on your exports page. Without export_batch_id the answer lists your last exports. E.g. \"send me the visits export every Monday at 7\".",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "export_batch_id": {
+                        "type": "integer",
+                        "description": "The earlier export (export_batch.id)."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the scheduled export; default the earlier name."
+                    },
+                    "start": {
+                        "type": "string",
+                        "description": "First run, YYYY-MM-DD HH:MM in the server's time zone."
+                    },
+                    "repeat": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "daily",
+                            "weekly",
+                            "monthly"
+                        ],
+                        "description": "Default none (once)."
+                    },
+                    "repeat_days": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "sunday",
+                                "monday",
+                                "tuesday",
+                                "wednesday",
+                                "thursday",
+                                "friday",
+                                "saturday"
+                            ]
+                        },
+                        "description": "For weekly: the days; default the start day."
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "description": "Last day of a repeat (YYYY-MM-DD); default and maximum a month ahead (three months for monthly)."
+                    },
+                    "email_me": {
+                        "type": "boolean",
+                        "description": "Also mail the file to me."
+                    }
+                },
+                "required": [
+                    "export_batch_id",
+                    "start"
                 ]
             }
         },
@@ -3880,12 +4217,12 @@
         }
     ],
     "summary": {
-        "tools": 51,
-        "tools_in_door_read": 20,
+        "tools": 55,
+        "tools_in_door_read": 24,
         "tools_in_door_write": 7,
         "tools_record": 4,
         "tools_in_brain": 24,
-        "actions": 42,
+        "actions": 46,
         "incomplete": [
             "find_code_changes"
         ]

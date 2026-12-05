@@ -10,13 +10,22 @@ use AskRex\Engine\ToolSetInterface;
  */
 class DoorToolSet implements ToolSetInterface
 {
+    /** Tools that create or delete test data: never on a server registered as production (servers.environment). */
+    public const TEST_DATA_TOOLS = ['propose_test_data', 'propose_cleanup'];
+
     private DoorClient $door;
+    private bool $production;
     /** @var array<int, array<string, mixed>>|null */
     private ?array $definitions = null;
 
-    public function __construct(DoorClient $door)
+    /**
+     * @param bool $production the server is registered as production: test-data tools are hidden even when its door
+     *                         offers them (a second guard next to the door's own check)
+     */
+    public function __construct(DoorClient $door, bool $production = false)
     {
         $this->door = $door;
+        $this->production = $production;
     }
 
     public function definitions(): array
@@ -24,6 +33,9 @@ class DoorToolSet implements ToolSetInterface
         if ($this->definitions === null) {
             $this->definitions = [];
             foreach ($this->door->listTools() as $tool) {
+                if ($this->production && in_array((string) $tool['name'], self::TEST_DATA_TOOLS, true)) {
+                    continue;
+                }
                 $this->definitions[] = [
                     'name' => (string) $tool['name'],
                     'description' => (string) ($tool['description'] ?? ''),
@@ -59,6 +71,9 @@ class DoorToolSet implements ToolSetInterface
 
     public function execute(string $name, array $input): array
     {
+        if ($this->production && in_array($name, self::TEST_DATA_TOOLS, true)) {
+            return ['content' => "Tool $name is not available on a production server.", 'is_error' => true, 'output' => []];
+        }
         try {
             $result = $this->door->callTool($name, $input);
         } catch (DoorException $e) {

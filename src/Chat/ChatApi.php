@@ -251,11 +251,11 @@ class ChatApi
             $turns = (int) ($this->config->get('ai.max_tool_turns') ?: 8);
             // Seconds after which no more tools are offered, so the answer comes in time.
             $budget = (int) ($this->config->get('ai.time_budget') ?: 150);
-            if (($data['mode'] ?? '') === 'developer') {
-                // A code review needs many steps (ticket, changes, diffs per file, searches), as in REX.
+            if (in_array($data['mode'] ?? '', ['developer', 'diagnose'], true)) {
+                // A code review or a diagnosis needs many steps (ticket, changes, diffs per file, logs, searches).
                 [$turns, $budget] = [max(25, $turns), max(240, $budget)];
             }
-            $tools = new BrainToolSet($this->withKnowledge(new DoorToolSet($door)), $attachments, $userId);
+            $tools = new BrainToolSet($this->withKnowledge(new DoorToolSet($door, ($server['environment'] ?? 'production') === 'production')), $attachments, $userId);
             // REX's instructions describe every tool REX has; the door offers this user only some of them.
             $system[] = ['type' => 'text', 'text' => 'Tools in this chat: ' . implode(', ', array_column($tools->definitions(), 'name'))
                 . '. The instructions above may mention other tools (for example AI visit verification, test data or other'

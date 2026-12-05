@@ -45,14 +45,23 @@ return [
         'own_model' => '',
         'own_api_key' => '', // vLLM --api-key, if set
         'own_timeout' => 600,
-        // Model router: providers per task type (app, assistant, developer, tester, qc, knowledge, default), in order;
+        // Model router: providers per task type (app, knowledge, assistant, setup, qc, tester, api, developer, diagnose, default), in order;
         // the next one answers when the first is not available. Only providers the server allows (servers.allowed_providers)
         // and that are configured here are used. Empty: ai.provider for everything.
         'router' => [
+            // The rules of the architecture doc ("Router rules"); a task type moves to the own model only when it
+            // scores close to the cloud model on the golden questions (and the QC accuracy report for qc).
             'rules' => [
-                // 'app' => ['own', 'gemini'],
-                // 'developer' => ['claude', 'gemini'],
-                // 'default' => ['gemini', 'own'],
+                'app' => ['own', 'gemini', 'claude'],
+                'knowledge' => ['own', 'gemini', 'claude'],
+                'assistant' => ['gemini', 'claude', 'own'],
+                'setup' => ['gemini', 'claude', 'own'],
+                'qc' => ['gemini', 'claude'],
+                'tester' => ['claude', 'gemini'],
+                'api' => ['claude', 'gemini'],
+                'developer' => ['claude', 'gemini'],
+                'diagnose' => ['claude', 'gemini'],
+                'default' => ['gemini', 'claude', 'own'],
             ],
         ],
         'prices' => [],
