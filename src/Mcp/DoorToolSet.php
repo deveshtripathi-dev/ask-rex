@@ -27,11 +27,34 @@ class DoorToolSet implements ToolSetInterface
                 $this->definitions[] = [
                     'name' => (string) $tool['name'],
                     'description' => (string) ($tool['description'] ?? ''),
-                    'input_schema' => $tool['inputSchema'] ?? ['type' => 'object', 'properties' => new \stdClass()],
+                    'input_schema' => self::schema($tool['inputSchema'] ?? ['type' => 'object']),
                 ];
             }
         }
         return $this->definitions;
+    }
+
+    /**
+     * The door's JSON is decoded into arrays, so an empty "properties": {} comes back as [] and would be sent to the
+     * model as a list, which the model APIs refuse (Gemini: "value for properties ... must be an object").
+     *
+     * @param array<string, mixed> $schema
+     * @return array<string, mixed>
+     */
+    private static function schema(array $schema): array
+    {
+        if (($schema['type'] ?? '') === 'object' && empty($schema['properties'])) {
+            $schema['properties'] = new \stdClass();
+        }
+        foreach ((array) ($schema['properties'] ?? []) as $name => $property) {
+            if (is_array($property)) {
+                $schema['properties'][$name] = self::schema($property);
+            }
+        }
+        if (isset($schema['items']) && is_array($schema['items'])) {
+            $schema['items'] = self::schema($schema['items']);
+        }
+        return $schema;
     }
 
     public function execute(string $name, array $input): array

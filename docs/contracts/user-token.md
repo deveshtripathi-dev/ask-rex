@@ -32,7 +32,7 @@ Payload (claims):
 | `sub` | string | REX user id (`users.id`), as a string |
 | `aud` | string | Always `ask-rex-door` |
 | `iat` | int | Issued at, Unix seconds |
-| `exp` | int | Expiry, Unix seconds; `iat + 300` (5 minutes) |
+| `exp` | int | Expiry, Unix seconds; `iat + 900` (15 minutes) |
 | `jti` | string | Random id (16 bytes, hex), for the logs |
 | `ctx` | string | `backoffice` or `app`: which door and which tool set |
 | `typ` | string | Always `user` (there are no Confirm tokens, see below) |
@@ -45,7 +45,7 @@ Example payload:
   "sub": "102024",
   "aud": "ask-rex-door",
   "iat": 1795800000,
-  "exp": 1795800300,
+  "exp": 1795800900,
   "jti": "9f2c4a71d3b84e0aa1c5f0e2b7d6c394",
   "ctx": "backoffice",
   "typ": "user"
@@ -57,7 +57,9 @@ right that is taken away works at once.
 
 ## Lifetime
 
-- 5 minutes covers one question with all its tool calls (the brain stops a question after 150 seconds).
+- 15 minutes covers one question with all its tool calls. The brain stops offering tools after 150 seconds, but a slow
+  model can take minutes per answer (8 minutes seen with Gemini on 2026-12-05); 5 minutes was too short. A token alone
+  cannot call a door: every request also needs the brain's HMAC signature with the server secret.
 - A long conversation gets a new token with each new question.
 - Clock skew allowed by the door: 30 seconds.
 

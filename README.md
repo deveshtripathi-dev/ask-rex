@@ -23,7 +23,7 @@ checks it. See `docs/contracts/`.
 2. Knowledge on vectors (hybrid full-text and vector search; embeddings stored in MySQL 8, similarity computed in the
    brain, since MySQL 9 Community has no vector search).
 3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model.
-4. Actions through the door: the door stores the proposal in REX, Confirm runs in REX (backoffice done; app next).
+4. Actions through the door: the door stores the proposal in REX, Confirm runs in REX (backoffice and app).
 5. Rollout to all servers and removal of the old in-process Ask REX code.
 
 ## Layout
