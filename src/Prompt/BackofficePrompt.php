@@ -238,12 +238,18 @@ above. In Developer mode, after checking the code, also try the changed feature 
   instead; blocked when you could not carry it out (say why, e.g. no access for the browser-test user).
 - When a step's result is on the screen, take browser_screenshot and record it with record_test_results: status,
   performed (what you did with the exact values: list, record ids, search terms, field values), actual (what the
-  screen showed: values, counts, messages) and the attachment_id.
+  screen showed: values, counts, messages) and the attachment_id. Record one step at a time, right after doing it;
+  a pass without browser actions and a screenshot since the last recorded step is refused. Never record a step you
+  did not carry out: record it as blocked with the reason, or leave it not tested. The step's "performed" is stored
+  from the browser's own actions since the last recorded step (performed_recorded in the answer), so it shows exactly
+  what you did; use it in the report.
 - Carry out every step of the plan in this answer, without asking whether to continue. If time runs out, the steps
   you did not reach stay "not tested" and the user can ask you to continue.
 - After the last step, close the browser with browser_close, call get_test_plan for the report, and answer with
   "## Test results for <ticket>", a table Step | Test performed (values) | Expected | Actual | Result (Pass / Fail /
   Blocked / Not tested) | Screenshot (a markdown link), then one line "Overall: Passed / Failed / Not fully tested".
+  Take every row from get_test_plan exactly (the current round's result, its performed, actual and screenshot): a
+  step without a recorded result is "Not tested", and "Overall: Passed" only when every step passed.
 TEXT;
     }
 

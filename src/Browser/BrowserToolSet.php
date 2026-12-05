@@ -35,6 +35,16 @@ class BrowserToolSet implements ToolSetInterface
     private bool $allowed;
     /** @var array<int, array<string, mixed>>|null */
     private ?array $definitions = null;
+    /** The browser was opened in this answer: from then on a pass needs evidence (see guardPass()). */
+    private bool $opened = false;
+    /** @var string[] what was done in the browser since the last recorded result, from the actions themselves */
+    private array $log = [];
+    /** @var array<string, string> the elements of the latest page: ref => role "name" */
+    private array $elements = [];
+    /** The screenshot taken since the last recorded result. */
+    private ?int $screenshot = null;
+    /** @var int[] screenshots taken in this answer */
+    private array $screenshots = [];
 
     /**
      * @param string[] $allowedOrigins browser.allowed_origins: the test servers whose pages may be opened
@@ -77,6 +87,9 @@ class BrowserToolSet implements ToolSetInterface
 
     public function execute(string $name, array $input): array
     {
+        if ($name === 'record_test_results' && $this->allowed) {
+            return $this->record($input);
+        }
         if (!in_array($name, self::TOOLS, true)) {
             return $this->inner->execute($name, $input);
         }
@@ -86,10 +99,19 @@ class BrowserToolSet implements ToolSetInterface
         try {
             switch ($name) {
                 case 'browser_open':
-                    $note = self::describe($this->open((string) ($input['path'] ?? '/') ?: '/', ($input['viewport'] ?? '') === 'phone' ? 'phone' : 'desktop'));
+                    $page = $this->open((string) ($input['path'] ?? '/') ?: '/', ($input['viewport'] ?? '') === 'phone' ? 'phone' : 'desktop');
+                    $this->opened = true;
+                    $this->log[] = 'Opened ' . self::path((string) ($page['url'] ?? ''));
+                    $note = $this->seen($page);
                     break;
                 case 'browser_act':
-                    $note = self::describe($this->act($input));
+                    // Described from the element on the page it was done to, before the action changes the page.
+                    $done = $this->done($input);
+                    $page = $this->act($input);
+                    if ($done !== '') {
+                        $this->log[] = $done;
+                    }
+                    $note = $this->seen($page);
                     break;
                 case 'browser_screenshot':
                     $note = $this->screenshot((string) ($input['name'] ?? ''));
@@ -105,6 +127,137 @@ class BrowserToolSet implements ToolSetInterface
         }
         return ['content' => (string) json_encode(['note' => $note], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 'is_error' => false,
             'output' => ['note' => $note]];
+    }
+
+    /**
+     * record_test_results during a browser test: a pass is only recorded with evidence (guardPass()), and "performed"
+     * is what the browser actually did since the last recorded result (the action log), not the model's account of it.
+     * After a recorded result the next step starts without actions and screenshot.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function record(array $input): array
+    {
+        if ($this->opened && ($input['status'] ?? '') === 'pass') {
+            $refusal = $this->guardPass($input);
+            if ($refusal !== null) {
+                return ['content' => 'Not recorded: ' . $refusal, 'is_error' => true, 'output' => []];
+            }
+        }
+        $fromLog = $this->opened && !empty($this->log);
+        if ($fromLog) {
+            $input['performed'] = $this->performed();
+        }
+        $result = $this->inner->execute('record_test_results', $input);
+        if (empty($result['is_error'])) {
+            if ($fromLog) {
+                // Tell the model what was stored, so its report uses the browser's account.
+                $content = json_decode((string) $result['content'], true);
+                $content = is_array($content) ? $content : ['note' => (string) $result['content']];
+                $content['performed_recorded'] = $input['performed'];
+                $result['content'] = (string) json_encode($content, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            }
+            $this->log = [];
+            $this->screenshot = null;
+        }
+        return $result;
+    }
+
+    /** The action log as the step's "performed": every action with its values, at most 2000 characters. */
+    private function performed(): string
+    {
+        $text = implode('; ', $this->log);
+        return mb_strlen($text) > 2000 ? '...' . mb_substr($text, -1997) : $text;
+    }
+
+    /**
+     * What a browser_act does, in words, from the element of the latest page it is done to (the model's label is not
+     * used: it can say something else than the action does). Empty for look and wait.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function done(array $input): string
+    {
+        $ref = (string) ($input['ref'] ?? '');
+        $element = $this->elements[$ref] ?? ($ref !== '' ? "element $ref" : 'the page');
+        $text = mb_substr((string) ($input['text'] ?? ''), 0, 200);
+        switch ((string) ($input['action'] ?? '')) {
+            case 'click':
+                return "Clicked $element";
+            case 'type':
+                return "Typed \"$text\" into $element" . (!empty($input['submit']) ? ' and pressed Enter' : '');
+            case 'select':
+                return "Selected \"$text\" in $element";
+            case 'press':
+                return 'Pressed ' . mb_substr((string) ($input['key'] ?? ''), 0, 40);
+            case 'navigate':
+                return 'Went to ' . self::path((string) ($input['url'] ?? ''));
+            case 'scroll':
+                return 'Scrolled ' . (($input['direction'] ?? '') === 'up' ? 'up' : 'down');
+            default:
+                return '';
+        }
+    }
+
+    /**
+     * Remembers the page's elements (for done()) and describes the page for the model.
+     *
+     * @param array<string, mixed> $page
+     */
+    private function seen(array $page): string
+    {
+        $this->elements = [];
+        foreach ((array) ($page['elements'] ?? []) as $el) {
+            $el = (array) $el;
+            $this->elements[(string) ($el['ref'] ?? '')] = ($el['role'] ?? '') . ' "' . mb_substr((string) ($el['name'] ?? ''), 0, 80) . '"';
+        }
+        return self::describe($page);
+    }
+
+    /** A page address without the server: /mdm/clusters/list_view?view=lists. */
+    private static function path(string $url): string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || !isset($parts['host'])) {
+            return mb_substr($url, 0, 200);
+        }
+        return mb_substr(($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : ''), 0, 200);
+    }
+
+    /**
+     * A step passes only when it was carried out in the browser: one step per call, browser actions since the last
+     * recorded result, and a screenshot of its result taken after them (filled in when attachment_id is missing).
+     * Results the tester reports themselves (no browser opened in this answer) are not checked.
+     *
+     * @param array<string, mixed> $input the call's input; attachment_id is filled in
+     * @return string|null why the pass is refused
+     */
+    private function guardPass(array &$input): ?string
+    {
+        $steps = array_values(array_unique(array_map('intval', (array) ($input['steps'] ?? []))));
+        if (count($steps) > 1) {
+            return 'record each passed step on its own, right after carrying it out, with its own screenshot.';
+        }
+        $step = $steps[0] ?? 0;
+        if (empty($this->log)) {
+            return "nothing was done in the test browser since the last recorded result. Carry out step $step's actions with "
+                . 'browser_act first and check the result on the page. If you cannot carry it out, record it as blocked with '
+                . 'the reason; never record a pass for a step you did not do.';
+        }
+        if ($this->screenshot === null) {
+            return "take browser_screenshot of step $step's result first and pass its attachment_id.";
+        }
+        $given = (int) ($input['attachment_id'] ?? 0);
+        if ($given === 0) {
+            $input['attachment_id'] = $this->screenshot;
+        } elseif (!in_array($given, $this->screenshots, true)) {
+            return "attachment_id $given is not a screenshot of this test; use {$this->screenshot}.";
+        }
+        if (trim((string) ($input['actual'] ?? $input['note'] ?? '')) === '') {
+            return 'give actual: what the screen showed (values, counts, messages).';
+        }
+        return null;
     }
 
     /**
@@ -208,6 +361,8 @@ class BrowserToolSet implements ToolSetInterface
         $png = $this->runner->screenshot($this->session());
         $name = preg_replace('/[^A-Za-z0-9_-]+/', '-', $name) ?: 'browser-test';
         $file = $this->attachments->storeBytes($this->userId, $name . '.png', $png);
+        $this->screenshot = (int) $file['id'];
+        $this->screenshots[] = $this->screenshot;
         return "Screenshot saved: attachment_id {$file['id']}.";
     }
 
