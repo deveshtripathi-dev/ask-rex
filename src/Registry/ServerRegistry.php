@@ -11,6 +11,9 @@ use Illuminate\Database\Capsule\Manager as DB;
  */
 class ServerRegistry
 {
+    /** Values of allowed_providers ("own" also covers a local Ollama model). */
+    public const PROVIDERS = ['claude', 'gemini', 'own'];
+
     private string $masterKey;
 
     public function __construct(string $masterKeyHex)
@@ -57,15 +60,43 @@ class ServerRegistry
             'backoffice_door_url' => (string) $server['backoffice_door_url'],
             'app_door_url' => $server['app_door_url'] ?? null,
             'secret_encrypted' => $this->encrypt($secret),
-            'allowed_providers' => json_encode(array_values((array) ($server['allowed_providers'] ?? ['gemini', 'claude']))),
             'status' => (string) ($server['status'] ?? 'paused'),
             'updated_at' => $now,
         ];
+        if (isset($server['allowed_providers'])) {
+            $row['allowed_providers'] = self::encodeProviders((array) $server['allowed_providers']);
+        }
         if (DB::table('servers')->where('id', $server['id'])->exists()) {
+            // Without allowed_providers the client's model policy stays as it is.
             DB::table('servers')->where('id', $server['id'])->update($row);
         } else {
+            $row += ['allowed_providers' => self::encodeProviders(['gemini', 'claude'])];
             DB::table('servers')->insert($row + ['id' => (string) $server['id'], 'created_at' => $now]);
         }
+    }
+
+    /**
+     * Sets which model providers may answer for a server's client (ModelRouter): claude, gemini, own (our own models,
+     * no data leaves our infrastructure). Returns false for an unknown server.
+     *
+     * @param string[] $providers
+     */
+    public function setProviders(string $serverId, array $providers): bool
+    {
+        $unknown = array_diff($providers, self::PROVIDERS);
+        if (!empty($unknown) || empty($providers)) {
+            throw new \InvalidArgumentException('Allowed providers: ' . implode(', ', self::PROVIDERS) . ' (at least one).');
+        }
+        return DB::table('servers')->where('id', $serverId)
+            ->update(['allowed_providers' => self::encodeProviders($providers), 'updated_at' => date('Y-m-d H:i:s')]) > 0;
+    }
+
+    /**
+     * @param string[] $providers
+     */
+    private static function encodeProviders(array $providers): string
+    {
+        return (string) json_encode(array_values(array_unique(array_map('strval', $providers))));
     }
 
     private function encrypt(string $plain): string

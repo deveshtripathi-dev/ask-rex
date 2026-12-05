@@ -1,10 +1,11 @@
 <?php
 
 /**
- * Registers or updates a REX server in the brain's server registry.
+ * Registers or updates a REX server in the brain's server registry, and sets which AI providers may answer for it.
  *
  * Usage:
  *   php bin/server.php save <id> <name> <environment> <backoffice_door_url> [app_door_url] [status]
+ *   php bin/server.php providers <id> <provider,provider,...>     e.g. own,gemini (claude, gemini, own)
  *
  * The server secret is read from the environment variable ASKREX_SERVER_SECRET (never from arguments, which end up in
  * shell history). Put the same secret in that REX server's config (ai.service.secret).
@@ -20,8 +21,19 @@ $config = Config::load(__DIR__ . '/../config.php');
 Database::connect($config);
 $registry = new ServerRegistry((string) $config->get('master_key'));
 
+if (($argv[1] ?? '') === 'providers' && count($argv) === 4) {
+    try {
+        $saved = $registry->setProviders($argv[2], array_filter(array_map('trim', explode(',', $argv[3]))));
+    } catch (\InvalidArgumentException $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        exit(1);
+    }
+    echo $saved ? "Server {$argv[2]} may use: {$argv[3]}.\n" : "Unknown server {$argv[2]}.\n";
+    exit($saved ? 0 : 1);
+}
 if (($argv[1] ?? '') !== 'save' || count($argv) < 6) {
-    fwrite(STDERR, "Usage: php bin/server.php save <id> <name> <environment> <backoffice_door_url> [app_door_url] [status]\n");
+    fwrite(STDERR, "Usage: php bin/server.php save <id> <name> <environment> <backoffice_door_url> [app_door_url] [status]\n"
+        . "       php bin/server.php providers <id> <provider,provider,...>  (" . implode(', ', ServerRegistry::PROVIDERS) . ")\n");
     exit(1);
 }
 $secret = (string) getenv('ASKREX_SERVER_SECRET');

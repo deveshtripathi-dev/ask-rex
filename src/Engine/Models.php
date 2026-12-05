@@ -8,8 +8,10 @@ namespace AskRex\Engine;
 class Models
 {
     /**
-     * The model provider: "claude", "gemini", "ollama" (our own model, see OllamaClient) or "demo" (free keyword-based
-     * stand-in, see DemoClient). ai.provider decides when its key is set (for "ollama": ai.ollama_model); without
+     * The default model provider (ModelRouter uses it when no rule applies): "claude", "gemini", "ollama" (our own model,
+     * see OllamaClient), "own" (our own model on an OpenAI-compatible server, see OpenAiCompatibleClient) or "demo" (free
+     * keyword-based stand-in, see DemoClient). ai.provider decides when its key is set (for "ollama": ai.ollama_model;
+     * for "own": ai.own_url and ai.own_model); without
      * ai.provider the first configured key wins
      * (Claude, then Gemini). With no key at all, a debug (development) environment uses "demo";
      * anywhere else the assistant is off (null).
@@ -22,6 +24,9 @@ class Models
         $chosen = $config->get('ai.provider');
         if ($chosen === 'ollama' && (string) $config->get('ai.ollama_model') !== '') {
             return 'ollama';
+        }
+        if ($chosen === 'own' && (string) $config->get('ai.own_url') !== '' && (string) $config->get('ai.own_model') !== '') {
+            return 'own';
         }
         if ($chosen === 'demo' || (isset($keys[$chosen]) && !empty($keys[$chosen]))) {
             return $chosen;
@@ -75,6 +80,14 @@ class Models
                 (bool) $config->get('ai.ollama_think'),
                 (int) ($config->get('ai.ollama_context') ?: 32768),
                 (int) ($config->get('ai.ollama_timeout') ?: 600)
+            );
+        }
+        if ($provider === 'own') {
+            return new OpenAiCompatibleClient(
+                (string) $config->get('ai.own_url'),
+                (string) $config->get('ai.own_model'),
+                (string) $config->get('ai.own_api_key'),
+                (int) ($config->get('ai.own_timeout') ?: 600)
             );
         }
         return new DemoClient();

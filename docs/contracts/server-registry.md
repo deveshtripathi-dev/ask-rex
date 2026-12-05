@@ -13,10 +13,22 @@ which models that client allows, and whether the server is switched on.
 | `backoffice_door_url` | varchar(255) | e.g. `https://acme.rexsolution.com/mcp` |
 | `app_door_url` | varchar(255), null | e.g. `https://acme-api.rexsolution.com/apiv2/mcp` |
 | `secret_encrypted` | varchar(255) | The server secret, encrypted with the brain's master key; not a hash, because the brain needs the secret itself to sign door calls and to check calls from REX |
-| `allowed_providers` | json | e.g. `["own","gemini","claude"]`; a client that forbids cloud AI has `["own"]` |
+| `allowed_providers` | json | e.g. `["own","gemini","claude"]`; a client that forbids cloud AI has `["own"]` ("own" also covers a local Ollama model). Enforced by the model router; set with `php bin/server.php providers <id> own,gemini` |
 | `monthly_budget_usd` | decimal(10,2), null | Budget for that client; null = no limit |
 | `status` | enum('active','paused','retired') | Only `active` servers are served |
 | `created_at`, `updated_at` | datetime | |
+
+## Which model answers (model router)
+
+For every question the brain takes the providers that `ai.router.rules` lists for the task type (`app`, `assistant`,
+`developer`, `tester`, `qc`, `knowledge`, else `default`), in order, and keeps those that are configured in the brain
+and allowed by the server's `allowed_providers`. The first one answers. If it is not available (not reachable, out of
+quota or credit, overloaded) on the first model call of a new conversation, the next one answers and the conversation
+switches to it. A stored conversation is always continued by the provider that wrote it; when that provider is no longer
+allowed, the next question starts a new conversation. Without rules, the one provider of `ai.provider` answers (as before
+the router). No allowed and configured provider: HTTP 503.
+
+Cost per server, provider and model: `php bin/usage.php [YYYY-MM] [server_id]`.
 
 ## Calls from REX to the brain
 

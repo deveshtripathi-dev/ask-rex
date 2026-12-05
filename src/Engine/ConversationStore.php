@@ -85,6 +85,12 @@ class ConversationStore
         return $this->conversations()->where('id', $conversationId)->value('provider');
     }
 
+    /** Another provider answered the first question (ModelRouter fallback): the conversation continues with it. */
+    public function setProvider(int $conversationId, string $provider): void
+    {
+        $this->conversations()->where('id', $conversationId)->update(['provider' => $provider]);
+    }
+
     /**
      * Recent conversations of one source (backoffice or app): id, title, updated_at and the chat mode.
      *
@@ -266,6 +272,9 @@ class ConversationStore
 
     private static function providerOf(string $model): string
     {
+        if (strpos($model, 'own/') === 0) {
+            return 'own';
+        }
         foreach (['claude', 'gemini', 'ollama', 'demo'] as $provider) {
             if (stripos($model, $provider) !== false) {
                 return $provider;

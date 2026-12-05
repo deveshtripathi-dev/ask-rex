@@ -6,6 +6,10 @@ use AskRex\Engine\AgentLoop;
 use AskRex\Engine\AssistantException;
 use AskRex\Engine\AttachmentStore;
 use AskRex\Engine\ConversationStore;
+use AskRex\Engine\FallbackClient;
+use AskRex\Engine\ModelClient;
+use AskRex\Engine\ModelRouter;
+use AskRex\Engine\ModelUnavailableException;
 use AskRex\Engine\Models;
 use AskRex\Engine\Pricing;
 use AskRex\Engine\StopSignal;
@@ -26,7 +30,8 @@ use AskRex\Support\Log;
  * questions also carry the user token, which is only forwarded to that server's door.
  *
  * Routes: /v1/chat, /v1/chat/stop, /v1/conversations, /v1/conversation, /v1/conversation/rename,
- * /v1/conversation/delete, /v1/conversation/restore, /v1/attachment/upload, /v1/attachment, /v1/app/result.
+ * /v1/conversation/delete, /v1/conversation/restore, /v1/attachment/upload, /v1/attachment, /v1/chat/result (also
+ * /v1/app/result).
  * Attachments are stored here (ai_attachments, per server and user); REX forwards uploads and downloads.
  */
 class ChatApi
@@ -69,6 +74,7 @@ class ChatApi
             case '/v1/chat':
                 return $this->chat($server, $store, $userId, $source, $data, (string) ($headers['authorization'] ?? ''));
             case '/v1/app/result':
+            case '/v1/chat/result':
                 return $this->appResult($store, new AppRequests((string) $server['id']), $userId, (string) ($data['request_id'] ?? ''));
             case '/v1/action/result':
                 return $this->actionResult($store, $userId, $source, $data);
@@ -102,8 +108,9 @@ class ChatApi
     }
 
     /**
-     * One question. A field app question is answered once per request id: asking again with the same id (after a lost
-     * connection) gives the stored outcome, and the answer is finished and stored even when the caller disconnects.
+     * One question, answered once per request id (field app and backoffice): asking again with the same id (after a lost
+     * connection) gives the stored outcome, and the answer is finished and stored even when the caller disconnects or
+     * stops waiting (REX's wait is shorter than a slow model; it then asks /v1/chat/result).
      *
      * @param array<string, mixed> $server
      * @param array<string, mixed> $data
@@ -112,7 +119,7 @@ class ChatApi
     private function chat(array $server, ConversationStore $store, int $userId, string $source, array $data, string $authorization): array
     {
         $requestId = (string) ($data['request_id'] ?? '');
-        if ($source !== 'app' || !StopSignal::validId($requestId)) {
+        if (!StopSignal::validId($requestId)) {
             return $this->answer($server, $store, $userId, $source, $data, $authorization);
         }
         $requests = new AppRequests((string) $server['id']);
@@ -220,12 +227,19 @@ class ChatApi
             if ($conversationId > 0 && !$store->belongsTo($conversationId, $userId, $source)) {
                 return [404, ['error' => 'Conversation not found.']];
             }
-            $provider = (string) Models::provider($this->config);
-            if ($provider === '') {
-                throw new AssistantException('No AI model is configured on the Ask REX service.', 503);
+            // The providers for this task that are configured and that this client allows; the first answers.
+            $allowed = !empty($server['allowed_providers']) ? (array) $server['allowed_providers'] : null;
+            $task = ModelRouter::task($source, (string) ($data['mode'] ?? ''));
+            $providers = (new ModelRouter($this->config))->candidates($task, $allowed);
+            if (empty($providers)) {
+                throw new AssistantException('No AI model is configured or allowed for this server on the Ask REX service.', 503);
             }
-            if ($conversationId === 0 || $store->provider($conversationId) !== $provider) {
-                $conversationId = $store->create($userId, $question, ['mode' => (string) ($data['mode'] ?? 'assistant')], $provider, $source);
+            $current = $conversationId > 0 ? (string) $store->provider($conversationId) : '';
+            if ($current !== '' && in_array($current, $providers, true)) {
+                // A stored conversation is continued by the provider that wrote it; no fallback.
+                $providers = [$current];
+            } else {
+                $conversationId = $store->create($userId, $question, ['mode' => (string) ($data['mode'] ?? 'assistant')], $providers[0], $source);
             }
             // Files attached to this question (only the user's own, not used in another conversation).
             $attachments = new AttachmentStore((string) $server['id'], $this->config);
@@ -249,7 +263,7 @@ class ChatApi
                 . ' needs one, say it is not available here yet.'];
             $loop = new AgentLoop(
                 new RequestScope($userId),
-                Models::client($this->config, $provider),
+                $this->client($providers, $store, $conversationId),
                 $tools,
                 $store,
                 $system,
@@ -270,12 +284,30 @@ class ChatApi
                 }
             }
             return [200, ['conversation_id' => $conversationId, 'message' => $answer]];
-        } catch (AssistantException $e) {
+        } catch (AssistantException | ModelUnavailableException $e) {
             return [$e->getCode() === 429 ? 429 : 502, ['error' => $e->getMessage(), 'conversation_id' => $conversationId ?: null]];
         } catch (DoorException $e) {
             Log::write('ask-rex-errors.txt', '[' . gmdate('Y-m-d H:i:s') . "] door {$server['id']}: " . $e->getMessage());
             return [502, ['error' => 'Ask REX could not reach this REX server\'s data right now. Please try again later.']];
         }
+    }
+
+    /**
+     * The model client: the one provider, or the fallback chain when there are more.
+     *
+     * @param string[] $providers
+     */
+    private function client(array $providers, ConversationStore $store, int $conversationId): ModelClient
+    {
+        if (count($providers) === 1) {
+            return Models::client($this->config, $providers[0]);
+        }
+        $config = $this->config;
+        return new FallbackClient($providers, function (string $provider) use ($config): ModelClient {
+            return Models::client($config, $provider);
+        }, function (string $provider) use ($store, $conversationId): void {
+            $store->setProvider($conversationId, $provider);
+        });
     }
 
     /**

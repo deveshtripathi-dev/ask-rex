@@ -22,7 +22,9 @@ checks it. See `docs/contracts/`.
 1. Brain and read door, behind the `ai.service.url` switch in REX.
 2. Knowledge on vectors (hybrid full-text and vector search; embeddings stored in MySQL 8, similarity computed in the
    brain, since MySQL 9 Community has no vector search).
-3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model.
+3. Model router: cloud APIs (Gemini, Claude) and our own open-weight model (provider `own`, any OpenAI-compatible
+   server such as vLLM), rules per task type, the client's allowed providers, fallback, cost per provider. Built; the
+   GPU pilot and the rules per task type wait for decisions.
 4. Actions through the door: the door stores the proposal in REX, Confirm runs in REX (backoffice and app).
 5. Rollout to all servers and removal of the old in-process Ask REX code.
 
@@ -32,7 +34,8 @@ checks it. See `docs/contracts/`.
 - `migrations/` - Phinx migrations of the central database.
 - `docs/contracts/` - user token, door protocol, server registry, tool catalog.
 - `docs/setup/` - deploy runbook and setup scripts for REX servers (read-only database user).
-- `bin/` - command-line tools: `server.php` (server registry), `knowledge.php` (knowledge import, embeddings, search).
+- `bin/` - command-line tools: `server.php` (server registry), `knowledge.php` (knowledge import, embeddings, search),
+  `usage.php` (cost per server and provider).
 - `tests/golden/` - golden questions and their runner, the regression test for every phase.
 - `tests/knowledge/` - retrieval test of the knowledge search (keyword vs vector vs hybrid).
 

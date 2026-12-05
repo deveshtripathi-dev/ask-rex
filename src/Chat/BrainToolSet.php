@@ -49,6 +49,11 @@ class BrainToolSet implements ToolSetInterface
 
     public function execute(string $name, array $input): array
     {
+        // The files are stored here, so the door cannot check that a test result's screenshot is the tester's own.
+        $screenshot = $name === 'record_test_results' ? (int) ($input['attachment_id'] ?? 0) : 0;
+        if ($screenshot > 0 && $this->attachments->find($screenshot, $this->userId) === null) {
+            return ['content' => "Attachment $screenshot is not one of your files.", 'is_error' => true, 'output' => []];
+        }
         if ($name !== 'read_attachment') {
             return $this->door->execute($name, $input);
         }

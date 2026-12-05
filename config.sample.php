@@ -27,7 +27,7 @@ return [
     ],
 
     'ai' => [
-        'provider' => 'gemini', // gemini, claude or ollama (our own model); phase 3 adds the router
+        'provider' => 'gemini', // gemini, claude, ollama or own: the model when no router rule applies
         'gemini_api_key' => '',
         'gemini_model' => 'gemini-3.8-flash',
         'gemini_fallback_models' => ['gemini-3.6-flash', 'gemini-2.5-flash'],
@@ -40,6 +40,21 @@ return [
         'ollama_think' => false,
         'ollama_context' => 32768,
         'ollama_timeout' => 600,
+        // Our own model on an OpenAI-compatible server (provider own), e.g. vLLM on the GPU server. Base URL with /v1.
+        'own_url' => '',
+        'own_model' => '',
+        'own_api_key' => '', // vLLM --api-key, if set
+        'own_timeout' => 600,
+        // Model router: providers per task type (app, assistant, developer, tester, qc, knowledge, default), in order;
+        // the next one answers when the first is not available. Only providers the server allows (servers.allowed_providers)
+        // and that are configured here are used. Empty: ai.provider for everything.
+        'router' => [
+            'rules' => [
+                // 'app' => ['own', 'gemini'],
+                // 'developer' => ['claude', 'gemini'],
+                // 'default' => ['gemini', 'own'],
+            ],
+        ],
         'prices' => [],
         'max_tool_turns' => 8,
         'time_budget' => 150, // seconds; after it no more tools, the model answers (raise for our own model on a CPU)
